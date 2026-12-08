@@ -1,0 +1,75 @@
+# Publishes n8n-nodes-billmore to npm with provenance when a version tag is pushed.
+#
+# This repository is a read-only copy. The sync pushes a tag with the version
+# from package.json, and that tag starts this workflow. Do not run
+# `npm run release` locally. In CI it lints, builds, and publishes with provenance.
+#
+# npm sign-in:
+# - Trusted Publishing (preferred): on npmjs.com, open the package settings,
+#   then Trusted Publishers, and add GitHub Actions with workflow `publish.yml`
+#   and environment `npm`. No npm token is stored in GitHub.
+# - First release only: npm offers Trusted Publishing once the package exists.
+#   Store a granular NPM_TOKEN as a secret of the `npm` environment, publish,
+#   switch to Trusted Publishing, then delete the token.
+
+name: Publish
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+-*'
+
+permissions: {}
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: read
+      # Lets npm sign the provenance statement and use Trusted Publishing.
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # No dependency cache in a release job, so a poisoned cache cannot reach npm.
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Check the tag
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in package.json"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME points to a commit that is not on main"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Publish
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
+          fi
+          npm run release

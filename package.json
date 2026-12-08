@@ -1,0 +1,52 @@
+{
+  "name": "n8n-nodes-billmore",
+  "version": "1.0.0",
+  "description": "n8n community node for the BillMore invoicing API",
+  "license": "MIT",
+  "homepage": "https://billmore.com",
+  "keywords": [
+    "n8n-community-node-package"
+  ],
+  "author": {
+    "name": "BillMore",
+    "email": "support@billmore.de"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BillMore/n8n-nodes-billmore.git"
+  },
+  "scripts": {
+    "build": "n8n-node build",
+    "build:watch": "tsc --watch",
+    "dev": "n8n-node dev",
+    "lint": "n8n-node lint",
+    "lint:fix": "n8n-node lint --fix",
+    "test": "npm run build && node --test test/*.test.js",
+    "release": "n8n-node release",
+    "prepublishOnly": "n8n-node prerelease"
+  },
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": [
+      "dist/credentials/BillmoreApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Billmore/Billmore.node.js",
+      "dist/nodes/Billmore/BillmoreTrigger.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@n8n/node-cli": "0.56.4",
+    "eslint": "9.32.0",
+    "prettier": "3.6.2",
+    "release-it": "21.1.2",
+    "typescript": "6.0.2"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}

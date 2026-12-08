@@ -1,0 +1,143 @@
+{
+  "name": "BillMore order to invoice",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Order to invoice\n\n1. Import this file and choose your **BillMore API** credential on **Create invoice**. Leave the workflow inactive.\n2. Click **Execute workflow**. That listens for 2 minutes. Then POST the JSON below to the **Test URL** shown on **Incoming order** (it contains `/webhook-test/`). Opening the URL in the browser does nothing, because the node only accepts POST.\n\n```json\n{\n  \"customerName\": \"Muster GmbH\",\n  \"title\": \"Consulting\",\n  \"quantity\": 2,\n  \"netPrice\": 150\n}\n```\n\n3. BillMore creates a PDF invoice and the webhook replies with `id` and `number`.\n4. The invoice is also on **Download invoice** as binary `data` if you want to store or email the file.",
+        "height": 340,
+        "width": 460,
+        "color": 5
+      },
+      "id": "d4e5f6a7-b8c9-4012-d345-6789abcdef01",
+      "name": "How to run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-40, -40]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "billmore-order",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "e5f6a7b8-c9d0-4123-e456-789abcdef012",
+      "name": "Incoming order",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [480, 160],
+      "webhookId": "billmore-order"
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "create",
+        "type": "invoice",
+        "date": "={{ $now.toISO() }}",
+        "serviceDate": "={{ $now.toISO() }}",
+        "serviceDateType": "service-date",
+        "clientMode": "inline",
+        "client": {
+          "name": "={{ $json.body.customerName }}"
+        },
+        "lines": {
+          "line": [
+            {
+              "lineType": "item",
+              "title": "={{ $json.body.title }}",
+              "quantity": "={{ $json.body.quantity }}",
+              "vatRate": 19,
+              "priceMode": "net",
+              "netPrice": "={{ $json.body.netPrice }}"
+            }
+          ]
+        },
+        "exportType": "pdf",
+        "paidMode": "unpaid",
+        "finalized": false
+      },
+      "id": "f6a7b8c9-d0e1-4234-f567-89abcdef0123",
+      "name": "Create invoice",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [760, 160],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"id\": $json.id, \"number\": $json.number } }}"
+      },
+      "id": "a7b8c9d0-e1f2-4345-a678-9abcdef01234",
+      "name": "Reply with invoice",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1040, 160]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "download",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        }
+      },
+      "id": "b8c9d0e1-f2a3-4456-b789-abcdef012345",
+      "name": "Download invoice",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [1040, 380],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Incoming order": {
+      "main": [
+        [
+          {
+            "node": "Create invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create invoice": {
+      "main": [
+        [
+          {
+            "node": "Reply with invoice",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Download invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

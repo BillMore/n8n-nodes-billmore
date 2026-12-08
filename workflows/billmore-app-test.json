@@ -1,0 +1,1495 @@
+{
+  "name": "BillMore App Test",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## BillMore app test\nRuns every operation of the node once.\n\n1. Import this file, then pick your **BillMore API** credential on each BillMore node.\n2. On **Create PDF invoice**, pick one of your contacts in the **Contact** field.\n3. **Send invoice** sends a real email to its **Recipient**. Change it to your own address first. The key needs the email permission.\n4. Factur-X and XRechnung fail if the company profile is missing e-invoice data. PDF does not.\n5. Contact, product, and booking branches delete what they create. The PDF invoice is deleted after the email. The Factur-X invoice is cancelled, not deleted.\n6. Run the whole workflow, or execute one branch from its first node.",
+        "height": 620,
+        "width": 460,
+        "color": 4
+      },
+      "id": "48838115-6085-51ec-8c2a-670b96eaaaa4",
+      "name": "How to run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -520,
+        -40
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d07dc6b8-1c34-5849-876c-a20989a958b1",
+      "name": "When clicking Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "company",
+        "operation": "getUsage"
+      },
+      "id": "d41ddfe1-4573-5d58-bffb-177e1642ef3b",
+      "name": "Get usage",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        280,
+        160
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "company",
+        "operation": "get"
+      },
+      "id": "382c6e64-e988-5184-9d67-635c037c57e6",
+      "name": "Get company",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        580,
+        160
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Contacts\nList one contact, load it, then create, update, load, and delete a test contact.",
+        "height": 110,
+        "width": 460,
+        "color": 5
+      },
+      "id": "7fdb003c-4317-5464-a50e-a770c90990a8",
+      "name": "Contacts note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 1,
+        "simplify": false
+      },
+      "id": "06ccc60a-f222-5962-b2cd-9d087dcb3183",
+      "name": "List one contact",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        880,
+        200
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "get",
+        "contactId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "simplify": false
+      },
+      "id": "19167607-9bc5-50b5-86ee-b0ee62f6a11b",
+      "name": "Get that contact",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        200
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "create",
+        "name": "Test GmbH",
+        "contactType": "client",
+        "email": "test@example.com",
+        "address1": "Musterstraße 1",
+        "address2": "10115 Berlin",
+        "contactCountryCode": "DE"
+      },
+      "id": "bdc8b7fa-b240-5ce8-82e1-1ee48a8216c3",
+      "name": "Create contact",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        200
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "update",
+        "contactId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create contact').item.json.id }}"
+        },
+        "name2": "Super Cool",
+        "updateContactCountryCode": "DE",
+        "contactPerson": "Max Mustermann"
+      },
+      "id": "9b720949-b58e-5a60-ad2f-6a7b1796ad5d",
+      "name": "Update contact",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        200
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "get",
+        "contactId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create contact').item.json.id }}"
+        },
+        "simplify": false
+      },
+      "id": "af9bb965-b473-5250-9cdd-6e083fd53fbf",
+      "name": "Get created contact",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        200
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "delete",
+        "contactId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create contact').item.json.id }}"
+        }
+      },
+      "id": "d7d27859-c609-5002-9511-6aef9c13da15",
+      "name": "Delete contact",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        2380,
+        200
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Documents\nList one invoice and load it, then run the three invoice checks below.",
+        "height": 100,
+        "width": 420,
+        "color": 5
+      },
+      "id": "2816741e-587e-5ce0-8470-f72483f0b5f6",
+      "name": "Documents note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 1,
+        "filters": {
+          "type": "invoice"
+        },
+        "simplify": false
+      },
+      "id": "9b810fae-f2ff-5fc6-b55f-b5fe82073da4",
+      "name": "List one invoice",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        880,
+        540
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "get",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "simplify": false
+      },
+      "id": "70acc508-8717-5485-8ddf-1287fb18cfd0",
+      "name": "Get that invoice",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        540
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Factur-X\nInline client, reverse charge, then finalize, cancel, and download both files.",
+        "height": 100,
+        "width": 480,
+        "color": 6
+      },
+      "id": "3452628a-11f6-59e8-9d6e-6b5e4f295d82",
+      "name": "Factur-X note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "create",
+        "type": "invoice",
+        "date": "2026-10-26T00:00:00.000Z",
+        "serviceDate": "2026-10-26T00:00:00.000Z",
+        "serviceDateType": "service-date",
+        "clientMode": "inline",
+        "client": {
+          "name": "Mein Kunde",
+          "address1": "Beispielweg 2",
+          "address2": "10117 Berlin",
+          "countryCode": "DE",
+          "taxNumber": "DE123456789"
+        },
+        "lines": {
+          "line": [
+            {
+              "lineType": "item",
+              "title": "Test",
+              "quantity": 12,
+              "vatRate": 0,
+              "priceMode": "net",
+              "netPrice": 100
+            }
+          ]
+        },
+        "priceLayout": "net",
+        "vatRegulation": "reverse-charge",
+        "exportType": "factur-x",
+        "language": "de",
+        "paidMode": "unpaid",
+        "finalized": false
+      },
+      "id": "e06a6211-b57c-5572-a20b-429e56a980bf",
+      "name": "Create Factur-X invoice",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        880,
+        840
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "download",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create Factur-X invoice').item.json.id }}"
+        }
+      },
+      "id": "5e55a5c3-fe49-57cf-b770-ed2f9529dc06",
+      "name": "Download Factur-X file",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        840
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create Factur-X invoice').item.json.id }}"
+        },
+        "finalized": true,
+        "serviceDateMode": "keep",
+        "updateClientMode": "keep",
+        "updatePaidMode": "keep",
+        "sentMode": "keep",
+        "customStatusMode": "keep"
+      },
+      "id": "7a478411-7164-560c-9b4b-4ef404507c97",
+      "name": "Finalize Factur-X invoice",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        840
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "cancel",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create Factur-X invoice').item.json.id }}"
+        }
+      },
+      "id": "f169d4fd-204e-5c6e-9543-db720bb49c30",
+      "name": "Cancel Factur-X invoice",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        840
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "downloadCancellation",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create Factur-X invoice').item.json.id }}"
+        }
+      },
+      "id": "3ef94243-1721-5369-abb5-390c0080d403",
+      "name": "Download cancellation file",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        840
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## PDF, then email\nExisting contact, created as paid, then marked not paid, emailed, and deleted.",
+        "height": 100,
+        "width": 480,
+        "color": 3
+      },
+      "id": "94644075-3414-54a0-b86c-16d0f7ef335c",
+      "name": "PDF note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "create",
+        "type": "invoice",
+        "date": "2026-10-26T00:00:00.000Z",
+        "serviceDate": "2026-10-26T00:00:00.000Z",
+        "serviceDateType": "service-date",
+        "clientMode": "existing",
+        "clientId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "lines": {
+          "line": [
+            {
+              "lineType": "item",
+              "title": "Dienstleistung",
+              "quantity": 1,
+              "vatRate": 19,
+              "priceMode": "net",
+              "netPrice": 100
+            }
+          ]
+        },
+        "exportType": "pdf",
+        "language": "de",
+        "paidMode": "paid",
+        "paidDate": "2026-10-26T00:00:00.000Z",
+        "paidNotes": "PayPal",
+        "finalized": false
+      },
+      "id": "d1e9c1a1-3b4a-53ea-aec9-f0f606b8d5e0",
+      "name": "Create PDF invoice",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        880,
+        1180
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create PDF invoice').item.json.id }}"
+        },
+        "introduction": "Hallo Guten Tag.",
+        "notes": "Bitte schnell zahlen.",
+        "updatePaidMode": "unpaid",
+        "serviceDateMode": "keep",
+        "updateClientMode": "keep",
+        "sentMode": "keep",
+        "customStatusMode": "keep",
+        "finalized": false
+      },
+      "id": "01b9eb06-abd3-5e41-8c9e-8a98d96bd5a5",
+      "name": "Update PDF invoice",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        1180
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "send",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create PDF invoice').item.json.id }}"
+        },
+        "recipient": "you@example.com",
+        "subject": "n8n Test Email",
+        "message": "Hallo, das ist ein Test von der n8n Automation.",
+        "sendCopy": false
+      },
+      "id": "d1bcc1ae-3f5f-58c7-8cba-60e4d1133fbb",
+      "name": "Send invoice",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        1180
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "delete",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create PDF invoice').item.json.id }}"
+        }
+      },
+      "id": "94f99760-3857-5152-95b9-475105dfbe6c",
+      "name": "Delete PDF invoice",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        1180
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## XRechnung\nInline client with email and client number, then download the XML and delete the draft.",
+        "height": 100,
+        "width": 520,
+        "color": 2
+      },
+      "id": "5f583481-5322-58a3-a99f-414aeb160ce0",
+      "name": "XML note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        1380
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "create",
+        "type": "invoice",
+        "date": "2026-10-26T00:00:00.000Z",
+        "serviceDate": "2026-10-26T00:00:00.000Z",
+        "serviceDateType": "service-date",
+        "clientMode": "inline",
+        "client": {
+          "name": "XRechnung Test",
+          "email": "xrechnung@example.com",
+          "notes": "Test",
+          "address1": "Musterstraße 3",
+          "address2": "10119 Berlin",
+          "countryCode": "DE",
+          "taxNumber": "DE123456789",
+          "clientNumber": "10001",
+          "contactPerson": "Erika Mustermann"
+        },
+        "lines": {
+          "line": [
+            {
+              "lineType": "item",
+              "title": "Dienstleistungen",
+              "title2": "Viel Arbeit",
+              "quantity": 10,
+              "vatRate": 19,
+              "priceMode": "net",
+              "netPrice": 100,
+              "unit": "h"
+            }
+          ]
+        },
+        "introduction": "HI und Danke",
+        "notes": "LG",
+        "exportType": "xrechnung",
+        "language": "de",
+        "paidMode": "unpaid",
+        "finalized": false
+      },
+      "id": "a7e425a7-f3b0-5e7e-93f4-634530b81458",
+      "name": "Create XRechnung",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        880,
+        1520
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "download",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create XRechnung').item.json.id }}"
+        }
+      },
+      "id": "874f40a4-1bc8-50c3-8b10-34c1c2c0e75c",
+      "name": "Download XRechnung",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        1520
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "operation": "delete",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create XRechnung').item.json.id }}"
+        }
+      },
+      "id": "dbcf2797-cba8-586f-a96d-788d585ad936",
+      "name": "Delete XRechnung",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        1520
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Products\nList one product, load it, then create, update, and delete a test product.",
+        "height": 100,
+        "width": 460,
+        "color": 5
+      },
+      "id": "35162ab5-54a2-5f6f-8d5b-afeaecee29b0",
+      "name": "Products note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        1720
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "product",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 1
+      },
+      "id": "9a200da9-8a7d-5a97-ad65-0d456206e937",
+      "name": "List one product",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        880,
+        1860
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "product",
+        "operation": "get",
+        "productId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        }
+      },
+      "id": "ab4f1cd9-8000-58eb-b464-e445cddf5720",
+      "name": "Get that product",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        1860
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "product",
+        "operation": "create",
+        "title": "Test Product",
+        "priceMode": "net",
+        "productNetPrice": 100,
+        "productVatRate": 19
+      },
+      "id": "1fce0e78-42d5-5fab-9ebd-e51c8a538fa4",
+      "name": "Create product",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        1860
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "product",
+        "operation": "update",
+        "productId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create product').item.json.id }}"
+        },
+        "title2": "Voll cool!",
+        "updatePriceMode": "gross",
+        "updateProductGrossPrice": 200,
+        "updateChangeVatRate": true,
+        "updateProductVatRate": 0
+      },
+      "id": "27f2ab90-0b45-581e-a925-ef3ddbe0f560",
+      "name": "Update product",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        1860
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "product",
+        "operation": "delete",
+        "productId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create product').item.json.id }}"
+        }
+      },
+      "id": "e3af72f4-4d60-5aa6-aead-88f9e0d9cf7f",
+      "name": "Delete product",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        1860
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Accounting\nList one revenue booking and load it. Then create an expense, upload a sample PDF as the receipt, download that receipt, and delete the booking.",
+        "height": 120,
+        "width": 560,
+        "color": 6
+      },
+      "id": "c491d51c-2517-577a-b61e-9d08e7e8e739",
+      "name": "Accounting note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        2060
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "accounting",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 1,
+        "accountingFilters": {
+          "type": "revenue"
+        },
+        "simplify": false
+      },
+      "id": "e69f7b56-392b-5c2a-bd48-797d98510b6b",
+      "name": "List one revenue booking",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        880,
+        2220
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "accounting",
+        "operation": "get",
+        "accountingId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "simplify": false
+      },
+      "id": "8fe7684f-4d90-5021-8d7d-c1187864eb99",
+      "name": "Get that booking",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        2220
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "accounting",
+        "operation": "create",
+        "bookingType": "expense",
+        "bookingDate": "2026-10-26T00:00:00.000Z",
+        "bookingDocumentNumber": "100",
+        "paymentStatus": "paid",
+        "bookingPaidDate": "2026-10-26T00:00:00.000Z",
+        "bookingDueDate": "2026-10-26T00:00:00.000Z",
+        "bookingServiceDate": "2026-10-26T00:00:00.000Z",
+        "bookingPriceLayout": "gross",
+        "currencyMode": "",
+        "positions": {
+          "position": [
+            {
+              "reference": "Test",
+              "amount": 119,
+              "taxRate": 19,
+              "account": 5200
+            }
+          ]
+        }
+      },
+      "id": "9611ea1d-8f9c-5cc9-9848-848d969f80d9",
+      "name": "Create expense booking",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        2220
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "accounting",
+        "operation": "update",
+        "accountingId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create expense booking').item.json.id }}"
+        },
+        "updatePaymentStatus": "",
+        "updateBookingPriceLayout": "",
+        "updateCurrencyMode": ""
+      },
+      "id": "1f354ac7-f4cd-5427-a10b-39a2eb569cd0",
+      "name": "Update expense booking",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        2220
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://static.billmore.com/legal/Nutzungsbedingungen.pdf",
+        "options": {},
+        "response": {
+          "response": {
+            "responseFormat": "file",
+            "outputPropertyName": "data"
+          }
+        }
+      },
+      "id": "d98020dd-76e8-5a14-81ab-fd45d2f2a908",
+      "name": "Download sample PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2080,
+        2220
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "accounting",
+        "operation": "uploadReceipt",
+        "accountingId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create expense booking').item.json.id }}"
+        },
+        "receiptMimeType": "application/pdf",
+        "binaryPropertyName": "data"
+      },
+      "id": "2f3e6a52-4840-5ac5-ba35-30706f00738d",
+      "name": "Upload receipt",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        2380,
+        2220
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "accounting",
+        "operation": "downloadReceipt",
+        "accountingId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create expense booking').item.json.id }}"
+        }
+      },
+      "id": "d2d8181c-6eb0-5f42-85f0-76bd9e4ec19d",
+      "name": "Download receipt",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        2680,
+        2220
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "accounting",
+        "operation": "delete",
+        "accountingId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Create expense booking').item.json.id }}"
+        }
+      },
+      "id": "f169f352-1d85-59c0-806f-3702e71db32a",
+      "name": "Delete expense booking",
+      "type": "n8n-nodes-billmore.billmore",
+      "typeVersion": 1,
+      "position": [
+        2980,
+        2220
+      ],
+      "credentials": {
+        "billmoreApi": {
+          "id": "billmoreApi",
+          "name": "BillMore API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking Test": {
+      "main": [
+        [
+          {
+            "node": "Get usage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get usage": {
+      "main": [
+        [
+          {
+            "node": "Get company",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get company": {
+      "main": [
+        [
+          {
+            "node": "List one contact",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "List one invoice",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "List one product",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "List one revenue booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List one contact": {
+      "main": [
+        [
+          {
+            "node": "Get that contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get that contact": {
+      "main": [
+        [
+          {
+            "node": "Create contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create contact": {
+      "main": [
+        [
+          {
+            "node": "Update contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update contact": {
+      "main": [
+        [
+          {
+            "node": "Get created contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get created contact": {
+      "main": [
+        [
+          {
+            "node": "Delete contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List one invoice": {
+      "main": [
+        [
+          {
+            "node": "Get that invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get that invoice": {
+      "main": [
+        [
+          {
+            "node": "Create Factur-X invoice",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Create PDF invoice",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Create XRechnung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Factur-X invoice": {
+      "main": [
+        [
+          {
+            "node": "Download Factur-X file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Factur-X file": {
+      "main": [
+        [
+          {
+            "node": "Finalize Factur-X invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize Factur-X invoice": {
+      "main": [
+        [
+          {
+            "node": "Cancel Factur-X invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancel Factur-X invoice": {
+      "main": [
+        [
+          {
+            "node": "Download cancellation file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create PDF invoice": {
+      "main": [
+        [
+          {
+            "node": "Update PDF invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update PDF invoice": {
+      "main": [
+        [
+          {
+            "node": "Send invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send invoice": {
+      "main": [
+        [
+          {
+            "node": "Delete PDF invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create XRechnung": {
+      "main": [
+        [
+          {
+            "node": "Download XRechnung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download XRechnung": {
+      "main": [
+        [
+          {
+            "node": "Delete XRechnung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List one product": {
+      "main": [
+        [
+          {
+            "node": "Get that product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get that product": {
+      "main": [
+        [
+          {
+            "node": "Create product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create product": {
+      "main": [
+        [
+          {
+            "node": "Update product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update product": {
+      "main": [
+        [
+          {
+            "node": "Delete product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List one revenue booking": {
+      "main": [
+        [
+          {
+            "node": "Get that booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get that booking": {
+      "main": [
+        [
+          {
+            "node": "Create expense booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create expense booking": {
+      "main": [
+        [
+          {
+            "node": "Update expense booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update expense booking": {
+      "main": [
+        [
+          {
+            "node": "Download sample PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download sample PDF": {
+      "main": [
+        [
+          {
+            "node": "Upload receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload receipt": {
+      "main": [
+        [
+          {
+            "node": "Download receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download receipt": {
+      "main": [
+        [
+          {
+            "node": "Delete expense booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
