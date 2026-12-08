@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- **Get** returned a list of records instead of the chosen one on n8n versions before 2.39. The record id was added to the URL with an expression function those versions do not have, so the request went to the list. Update, Delete, Send, Cancel, and the receipt operations failed there for the same reason. This affected documents, contacts, products, and accounting entries.
+- An empty record id now stops the node with "Choose the … or enter its ID" instead of sending a request.
+
 ## 1.0.0
 
 First release.

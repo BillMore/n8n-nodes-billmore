@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-billmore",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "n8n community node for the BillMore invoicing API",
   "license": "MIT",
   "homepage": "https://billmore.com",

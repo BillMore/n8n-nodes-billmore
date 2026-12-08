@@ -5,11 +5,13 @@ import {
 	type INodeProperties,
 } from 'n8n-workflow';
 
-import { idLocator } from '../../shared/locators';
+import { idLocator, recordUrl, type RecordPath } from '../../shared/locators';
 import { listBillmore } from '../../shared/list';
 import { buildProductBody } from './body';
 
 const productResource = { resource: ['product'] };
+
+const productPath: RecordPath = { parameter: 'productId', base: '/products', label: 'product' };
 
 function when(
 	operation: string[],
@@ -54,10 +56,8 @@ export const productOperations: INodeProperties = {
 			action: 'Delete a product',
 			description: 'Delete a product',
 			routing: {
-				request: {
-					method: 'DELETE',
-					url: '=/products/{{ toPathSegment($parameter.productId) }}',
-				},
+				request: { method: 'DELETE' },
+				send: { preSend: [recordUrl(productPath)] },
 				output: {
 					postReceive: [
 						{
@@ -74,10 +74,8 @@ export const productOperations: INodeProperties = {
 			action: 'Get a product',
 			description: 'Get one product',
 			routing: {
-				request: {
-					method: 'GET',
-					url: '=/products/{{ toPathSegment($parameter.productId) }}',
-				},
+				request: { method: 'GET' },
+				send: { preSend: [recordUrl(productPath)] },
 			},
 		},
 		{
@@ -97,11 +95,8 @@ export const productOperations: INodeProperties = {
 			action: 'Update a product',
 			description: 'Change a product. Only the fields you fill in are sent.',
 			routing: {
-				request: {
-					method: 'PATCH',
-					url: '=/products/{{ toPathSegment($parameter.productId) }}',
-				},
-				send: { preSend: [updatePreSend] },
+				request: { method: 'PATCH' },
+				send: { preSend: [recordUrl(productPath), updatePreSend] },
 			},
 		},
 	],

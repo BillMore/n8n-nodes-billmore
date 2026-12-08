@@ -76,7 +76,7 @@ Import a file from `workflows/` with the n8n menu **Import from File**, then cho
 
 ## Compatibility
 
-n8n **2.46.1** or later. Record ids are placed in the URL with `toPathSegment`, which that version added.
+Tested with n8n **2.36** and **2.49**. Record ids are placed in the URL by the node's code, not with the `toPathSegment` expression function: n8n before 2.39 does not have it, and version 1.0.0, which relied on it, called `/documents/` there and returned the list instead of one record.
 
 ## Development
 

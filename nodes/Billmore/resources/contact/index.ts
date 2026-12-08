@@ -7,12 +7,14 @@ import {
 } from 'n8n-workflow';
 
 import { countryOptions } from '../../shared/countries';
-import { idLocator } from '../../shared/locators';
+import { idLocator, recordUrl, type RecordPath } from '../../shared/locators';
 import { contactListKeys } from '../../shared/simplify';
 import { listBillmore } from '../../shared/list';
 import { buildContactBody, type ContactInput } from './body';
 
 const contactResource = { resource: ['contact'] };
+
+const contactPath: RecordPath = { parameter: 'contactId', base: '/contacts', label: 'contact' };
 
 function when(
 	operation: string[],
@@ -61,10 +63,8 @@ export const contactOperations: INodeProperties = {
 			action: 'Delete a contact',
 			description: 'Delete a contact',
 			routing: {
-				request: {
-					method: 'DELETE',
-					url: '=/contacts/{{ toPathSegment($parameter.contactId) }}',
-				},
+				request: { method: 'DELETE' },
+				send: { preSend: [recordUrl(contactPath)] },
 				output: {
 					postReceive: [
 						{
@@ -81,10 +81,8 @@ export const contactOperations: INodeProperties = {
 			action: 'Get a contact',
 			description: 'Get one contact',
 			routing: {
-				request: {
-					method: 'GET',
-					url: '=/contacts/{{ toPathSegment($parameter.contactId) }}',
-				},
+				request: { method: 'GET' },
+				send: { preSend: [recordUrl(contactPath)] },
 			},
 		},
 		{
@@ -104,11 +102,8 @@ export const contactOperations: INodeProperties = {
 			action: 'Update a contact',
 			description: 'Change a contact. Only the fields you fill in are sent.',
 			routing: {
-				request: {
-					method: 'PATCH',
-					url: '=/contacts/{{ toPathSegment($parameter.contactId) }}',
-				},
-				send: { preSend: [updatePreSend] },
+				request: { method: 'PATCH' },
+				send: { preSend: [recordUrl(contactPath), updatePreSend] },
 			},
 		},
 	],

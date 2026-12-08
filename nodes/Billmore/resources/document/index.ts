@@ -10,11 +10,15 @@ import { downloadBillmoreFile } from '../../shared/binary';
 import { BASE_URL } from '../../shared/constants';
 import { countryOptions } from '../../shared/countries';
 import { listBillmore } from '../../shared/list';
-import { idLocator } from '../../shared/locators';
+import { idLocator, recordPath, recordUrl, type RecordPath } from '../../shared/locators';
 import { documentListKeys, simplifyItem } from '../../shared/simplify';
 import { buildCreateDocumentBody, buildUpdateDocumentBody } from './body';
 
 const documentResource = { resource: ['document'] };
+
+function documentPath(suffix?: string): RecordPath {
+	return { parameter: 'documentId', base: '/documents', label: 'document', suffix };
+}
 
 function when(
 	operation: string[],
@@ -315,10 +319,8 @@ export const documentOperations: INodeProperties = {
 			action: 'Cancel a document',
 			description: 'Cancel a finalized invoice and create the cancellation file',
 			routing: {
-				request: {
-					method: 'POST',
-					url: '=/documents/{{ toPathSegment($parameter.documentId) }}/cancel',
-				},
+				request: { method: 'POST' },
+				send: { preSend: [recordUrl(documentPath('/cancel'))] },
 			},
 		},
 		{
@@ -342,10 +344,8 @@ export const documentOperations: INodeProperties = {
 			action: 'Delete a document',
 			description: 'Delete a document that is not finalized',
 			routing: {
-				request: {
-					method: 'DELETE',
-					url: '=/documents/{{ toPathSegment($parameter.documentId) }}',
-				},
+				request: { method: 'DELETE' },
+				send: { preSend: [recordUrl(documentPath())] },
 				output: {
 					postReceive: [
 						{
@@ -364,10 +364,7 @@ export const documentOperations: INodeProperties = {
 			action: 'Download a cancellation file',
 			description: 'Download the cancellation PDF or XML of a cancelled invoice',
 			routing: {
-				request: {
-					method: 'GET',
-					url: '=/documents/{{ toPathSegment($parameter.documentId) }}/cancellation/file',
-				},
+				request: { method: 'GET' },
 				send: { paginate: true },
 				operations: { pagination: downloadCancellationFile },
 			},
@@ -378,10 +375,7 @@ export const documentOperations: INodeProperties = {
 			action: 'Download a document file',
 			description: 'Download the document PDF or XRechnung XML',
 			routing: {
-				request: {
-					method: 'GET',
-					url: '=/documents/{{ toPathSegment($parameter.documentId) }}/file',
-				},
+				request: { method: 'GET' },
 				send: { paginate: true },
 				operations: { pagination: downloadDocumentFile },
 			},
@@ -392,10 +386,8 @@ export const documentOperations: INodeProperties = {
 			action: 'Get a document',
 			description: 'Get one document with its lines and totals',
 			routing: {
-				request: {
-					method: 'GET',
-					url: '=/documents/{{ toPathSegment($parameter.documentId) }}',
-				},
+				request: { method: 'GET' },
+				send: { preSend: [recordUrl(documentPath())] },
 			},
 		},
 		{
@@ -418,10 +410,8 @@ export const documentOperations: INodeProperties = {
 			action: 'Send a document',
 			description: 'Email the document file to a recipient',
 			routing: {
-				request: {
-					method: 'POST',
-					url: '=/documents/{{ toPathSegment($parameter.documentId) }}/send',
-				},
+				request: { method: 'POST' },
+				send: { preSend: [recordUrl(documentPath('/send'))] },
 			},
 		},
 		{
@@ -430,12 +420,9 @@ export const documentOperations: INodeProperties = {
 			action: 'Update a document',
 			description: 'Change a document. Only the fields you fill in are sent.',
 			routing: {
-				request: {
-					method: 'PATCH',
-					url: '=/documents/{{ toPathSegment($parameter.documentId) }}',
-				},
+				request: { method: 'PATCH' },
 				send: {
-					preSend: [updatePreSend],
+					preSend: [recordUrl(documentPath()), updatePreSend],
 				},
 			},
 		},
@@ -1207,15 +1194,11 @@ function calendarFromFilter(value: unknown): string | undefined {
 }
 
 async function downloadDocumentFile(this: IExecuteSingleFunctions) {
-	const id = this.getNodeParameter('documentId', '', { extractValue: true }) as string;
-	return downloadBillmoreFile(this, `${BASE_URL}/documents/${encodeURIComponent(id)}/file`, 'document');
+	const path = recordPath(this, documentPath('/file'));
+	return downloadBillmoreFile(this, `${BASE_URL}${path}`, 'document');
 }
 
 async function downloadCancellationFile(this: IExecuteSingleFunctions) {
-	const id = this.getNodeParameter('documentId', '', { extractValue: true }) as string;
-	return downloadBillmoreFile(
-		this,
-		`${BASE_URL}/documents/${encodeURIComponent(id)}/cancellation/file`,
-		'cancellation',
-	);
+	const path = recordPath(this, documentPath('/cancellation/file'));
+	return downloadBillmoreFile(this, `${BASE_URL}${path}`, 'cancellation');
 }

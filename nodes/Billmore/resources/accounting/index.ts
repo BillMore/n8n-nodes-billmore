@@ -9,11 +9,15 @@ import {
 import { billmoreStatusError, downloadBillmoreFile, messageFromBody } from '../../shared/binary';
 import { BASE_URL, RECEIPT_MAX_BYTES } from '../../shared/constants';
 import { listBillmore } from '../../shared/list';
-import { idLocator } from '../../shared/locators';
+import { idLocator, recordPath, recordUrl, type RecordPath } from '../../shared/locators';
 import { accountingKeys } from '../../shared/simplify';
 import { buildAccountingBody, positionsFrom, type AccountingInput } from './body';
 
 const accountingResource = { resource: ['accounting'] };
+
+function accountingPath(suffix?: string): RecordPath {
+	return { parameter: 'accountingId', base: '/accounting', label: 'accounting entry', suffix };
+}
 
 function when(
 	operation: string[],
@@ -62,10 +66,8 @@ export const accountingOperations: INodeProperties = {
 			action: 'Delete an accounting entry',
 			description: 'Delete a booking that is not finalized',
 			routing: {
-				request: {
-					method: 'DELETE',
-					url: '=/accounting/{{ toPathSegment($parameter.accountingId) }}',
-				},
+				request: { method: 'DELETE' },
+				send: { preSend: [recordUrl(accountingPath())] },
 				output: {
 					postReceive: [
 						{ type: 'set', properties: { value: '={{ { "deleted": true } }}' } },
@@ -79,10 +81,8 @@ export const accountingOperations: INodeProperties = {
 			action: 'Delete a receipt',
 			description: 'Remove the receipt file and keep the booking',
 			routing: {
-				request: {
-					method: 'DELETE',
-					url: '=/accounting/{{ toPathSegment($parameter.accountingId) }}/receipt',
-				},
+				request: { method: 'DELETE' },
+				send: { preSend: [recordUrl(accountingPath('/receipt'))] },
 				output: {
 					postReceive: [
 						{ type: 'set', properties: { value: '={{ { "deleted": true } }}' } },
@@ -96,10 +96,7 @@ export const accountingOperations: INodeProperties = {
 			action: 'Download a receipt',
 			description: 'Download the PDF or XML stored on the booking',
 			routing: {
-				request: {
-					method: 'GET',
-					url: '=/accounting/{{ toPathSegment($parameter.accountingId) }}/receipt',
-				},
+				request: { method: 'GET' },
 				send: { paginate: true },
 				operations: { pagination: downloadReceiptFile },
 			},
@@ -110,10 +107,8 @@ export const accountingOperations: INodeProperties = {
 			action: 'Get an accounting entry',
 			description: 'Get one booking with its lines and receipt info',
 			routing: {
-				request: {
-					method: 'GET',
-					url: '=/accounting/{{ toPathSegment($parameter.accountingId) }}',
-				},
+				request: { method: 'GET' },
+				send: { preSend: [recordUrl(accountingPath())] },
 			},
 		},
 		{
@@ -133,11 +128,8 @@ export const accountingOperations: INodeProperties = {
 			action: 'Update an accounting entry',
 			description: 'Change a booking. Only the fields you fill in are sent.',
 			routing: {
-				request: {
-					method: 'PATCH',
-					url: '=/accounting/{{ toPathSegment($parameter.accountingId) }}',
-				},
-				send: { preSend: [updatePreSend] },
+				request: { method: 'PATCH' },
+				send: { preSend: [recordUrl(accountingPath()), updatePreSend] },
 			},
 		},
 		{
@@ -146,10 +138,7 @@ export const accountingOperations: INodeProperties = {
 			action: 'Upload a receipt',
 			description: 'Upload a PDF or XML receipt. This replaces the receipt already stored.',
 			routing: {
-				request: {
-					method: 'PUT',
-					url: '=/accounting/{{ toPathSegment($parameter.accountingId) }}/receipt',
-				},
+				request: { method: 'PUT' },
 				send: { paginate: true },
 				operations: { pagination: uploadReceiptFile },
 			},
@@ -688,12 +677,12 @@ function day(value: unknown): string | undefined {
 }
 
 async function downloadReceiptFile(this: IExecuteSingleFunctions) {
-	const id = this.getNodeParameter('accountingId', '', { extractValue: true }) as string;
-	return downloadBillmoreFile(this, `${BASE_URL}/accounting/${encodeURIComponent(id)}/receipt`, 'receipt');
+	const path = recordPath(this, accountingPath('/receipt'));
+	return downloadBillmoreFile(this, `${BASE_URL}${path}`, 'receipt');
 }
 
 async function uploadReceiptFile(this: IExecuteSingleFunctions) {
-	const id = this.getNodeParameter('accountingId', '', { extractValue: true }) as string;
+	const path = recordPath(this, accountingPath('/receipt'));
 	const binaryPropertyName = this.getNodeParameter('binaryPropertyName') as string;
 	const mimeType = this.getNodeParameter('receiptMimeType') as string;
 	const buffer = await this.helpers.getBinaryDataBuffer(binaryPropertyName);
@@ -705,7 +694,7 @@ async function uploadReceiptFile(this: IExecuteSingleFunctions) {
 	}
 	const response = (await this.helpers.httpRequestWithAuthentication.call(this, 'billmoreApi', {
 		method: 'PUT',
-		url: `${BASE_URL}/accounting/${encodeURIComponent(id)}/receipt`,
+		url: `${BASE_URL}${path}`,
 		body: buffer,
 		headers: {
 			Accept: 'application/json',

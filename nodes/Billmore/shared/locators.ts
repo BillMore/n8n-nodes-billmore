@@ -1,4 +1,9 @@
-import type { INodeProperties } from 'n8n-workflow';
+import {
+	NodeOperationError,
+	type IExecuteSingleFunctions,
+	type IHttpRequestOptions,
+	type INodeProperties,
+} from 'n8n-workflow';
 
 type SearchMethod = 'searchContacts' | 'searchDocuments' | 'searchProducts' | 'searchAccounting';
 
@@ -37,5 +42,36 @@ export function idLocator(options: {
 				placeholder: 'e.g. abc123',
 			},
 		],
+	};
+}
+
+export interface RecordPath {
+	parameter: string;
+	base: string;
+	label: string;
+	suffix?: string;
+}
+
+/**
+ * Path of one record, such as `/documents/abc123/send`. Never put the ID into
+ * a routing URL with `toPathSegment`: n8n before 2.39 does not have it and
+ * renders it as an empty string, so Get on `/documents/` returned the list.
+ */
+export function recordPath(context: IExecuteSingleFunctions, path: RecordPath): string {
+	const value = context.getNodeParameter(path.parameter, '', { extractValue: true });
+	const id = typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+	if (!id || id === '.' || id === '..') {
+		throw new NodeOperationError(context.getNode(), `Choose the ${path.label} or enter its ID`);
+	}
+	return `${path.base}/${encodeURIComponent(id)}${path.suffix ?? ''}`;
+}
+
+export function recordUrl(path: RecordPath) {
+	return async function (
+		this: IExecuteSingleFunctions,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> {
+		requestOptions.url = recordPath(this, path);
+		return requestOptions;
 	};
 }
