@@ -299,3 +299,45 @@ test('update document leaves a kept field out of the body', () => {
 	});
 	assert.deepEqual(body, {});
 });
+
+test('a service period without a readable end stops before the request', async () => {
+	const { Billmore } = require('../dist/nodes/Billmore/Billmore.node.js');
+	const operations = new Billmore().description.properties.find(
+		(property) => property.name === 'operation' && property.displayOptions.show.resource.includes('document'),
+	).options;
+	const run = async (operation, parameters) => {
+		const context = {
+			getNode: () => ({ name: 'BillMore', type: 'billmore', typeVersion: 1, parameters }),
+			getNodeParameter: (name, fallback) => parameters[name] ?? fallback,
+		};
+		let request = { url: '', body: {} };
+		const steps = operations.find((option) => option.value === operation).routing.send.preSend;
+		for (const step of steps) request = await step.call(context, request);
+		return request.body;
+	};
+	const create = {
+		type: 'invoice',
+		lines: workLine,
+		createServiceDateMode: 'set',
+		serviceDate: '2026-10-01T00:00:00.000Z',
+		serviceDateType: 'service-period',
+	};
+	const update = {
+		documentId: 'abc123',
+		serviceDateMode: 'set',
+		updateServiceDate: '2026-10-01T00:00:00.000Z',
+		updateServiceDateType: 'service-period',
+	};
+	const missing = /Enter the end of the service period/;
+
+	await assert.rejects(run('create', create), missing);
+	await assert.rejects(run('create', { ...create, serviceDateEnd: '31.10.2026' }), missing);
+	await assert.rejects(run('update', update), missing);
+
+	const created = await run('create', { ...create, serviceDateEnd: '2026-10-31T00:00:00.000Z' });
+	assert.equal(created.serviceDateEnd, '2026-10-31');
+	const updated = await run('update', { ...update, updateServiceDateEnd: '2026-10-31T00:00:00.000Z' });
+	assert.equal(updated.serviceDateEnd, '2026-10-31');
+	const single = await run('create', { ...create, serviceDateType: 'service-date' });
+	assert.equal(single.serviceDateEnd, undefined);
+});

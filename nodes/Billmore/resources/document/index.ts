@@ -790,6 +790,7 @@ export const documentFields: INodeProperties[] = [
 		name: 'serviceDateEnd',
 		type: 'dateTime',
 		default: '',
+		required: true,
 		displayOptions: when(['create'], {
 			type: ['invoice'],
 			createServiceDateMode: ['set'],
@@ -924,6 +925,7 @@ export const documentFields: INodeProperties[] = [
 		name: 'updateServiceDateEnd',
 		type: 'dateTime',
 		default: '',
+		required: true,
 		displayOptions: when(['update'], {
 			serviceDateMode: ['set'],
 			updateServiceDateType: ['service-period'],
@@ -1228,8 +1230,22 @@ async function createPreSend(
 	if (dateMode === 'set' && !body.date) {
 		throw new NodeOperationError(this.getNode(), 'Enter the document date, for example 2026-12-09');
 	}
+	assertServicePeriodEnd(this, body);
 	requestOptions.body = body;
 	return requestOptions;
+}
+
+/** A service period has a start and an end. The form marks the end as required; this covers an expression that returns nothing. */
+function assertServicePeriodEnd(
+	context: IExecuteSingleFunctions,
+	body: { serviceDateType?: unknown; serviceDateEnd?: unknown },
+): void {
+	if (body.serviceDateType === 'service-period' && !body.serviceDateEnd) {
+		throw new NodeOperationError(
+			context.getNode(),
+			'Enter the end of the service period, for example 2026-12-31',
+		);
+	}
 }
 
 interface CreateClient {
@@ -1267,6 +1283,7 @@ async function updatePreSend(
 	if (clientMode === 'inline' && !(body.client as { name?: string } | undefined)?.name) {
 		throw new NodeOperationError(this.getNode(), 'Enter the client name');
 	}
+	assertServicePeriodEnd(this, body);
 	requestOptions.body = body;
 	return requestOptions;
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- **Service Date End** is required when Service Date Type is Service Period, on Document Create and Update. The n8n review asked for this on Create. An expression that returns no end date stops with an error instead of sending a period without an end.
+
 ## 1.1.1
 
 - Document Create has a **Document Date** picker: **Today**, or **Set Date** with a date field. The date is no longer in Additional Fields on Create. On Update it stays in Update Fields.
