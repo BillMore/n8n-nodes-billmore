@@ -5,6 +5,8 @@
  * Sending them replaces the custom fields already stored on the contact.
  */
 
+import { collectionList, collectionText, type CollectionValues } from '../../shared/collection';
+
 export interface ContactBody {
 	[key: string]: unknown;
 }
@@ -70,6 +72,48 @@ const TEXT_KEYS = [
 	'vatRegulation',
 	'notes',
 ] as const;
+
+/** Keys of Additional Fields and Update Fields that map one to one onto the input. */
+const COLLECTION_TEXT_KEYS = [
+	'name2',
+	'clientNumber',
+	'address1',
+	'address2',
+	'address3',
+	'countryCode',
+	'contactPerson',
+	'email',
+	'phone',
+	'taxNumber',
+	'iban',
+	'creditorNumber',
+	'debtorNumber',
+	'vatRegulation',
+	'notes',
+] as const;
+
+export function createContactInput(
+	form: { type?: string; name?: string },
+	additionalFields: CollectionValues,
+): ContactInput {
+	return { type: form.type, name: form.name, ...contactFieldsFrom(additionalFields) };
+}
+
+export function updateContactInput(updateFields: CollectionValues): ContactInput {
+	return {
+		type: collectionText(updateFields.type),
+		name: collectionText(updateFields.name),
+		...contactFieldsFrom(updateFields),
+		clearFields: collectionList(updateFields.clearFields),
+	};
+}
+
+function contactFieldsFrom(fields: CollectionValues): ContactInput {
+	const input: ContactInput = {};
+	for (const key of COLLECTION_TEXT_KEYS) input[key] = collectionText(fields[key]);
+	input.customFields = fields.customFields;
+	return input;
+}
 
 export function buildContactBody(input: ContactInput): ContactBody {
 	const body: ContactBody = {};

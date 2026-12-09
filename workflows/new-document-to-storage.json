@@ -26,8 +26,10 @@
           ]
         },
         "event": "document",
-        "documentType": "invoice",
-        "maxItems": 10
+        "options": {
+          "documentType": "invoice",
+          "maxItems": 10
+        }
       },
       "id": "b2c3d4e5-f6a7-4890-b123-456789abcdef",
       "name": "BillMore Trigger",

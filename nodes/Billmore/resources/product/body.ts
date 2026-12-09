@@ -3,6 +3,8 @@
  * Net and gross are never sent together. No price mode means no price is sent.
  */
 
+import { collectionList, collectionText, type CollectionValues } from '../../shared/collection';
+
 export interface ProductBody {
 	[key: string]: unknown;
 }
@@ -21,6 +23,44 @@ export interface ProductInput {
 }
 
 const CLEARABLE = new Set(['title2', 'unit', 'barcode', 'notes']);
+
+/** Top-level price fields: the picker and the values it shows. */
+export type ProductPriceForm = Pick<ProductInput, 'priceMode' | 'netPrice' | 'grossPrice' | 'vatRate'>;
+
+export function createProductInput(
+	form: ProductPriceForm & { title?: string },
+	additionalFields: CollectionValues,
+): ProductInput {
+	return {
+		title: form.title,
+		priceMode: form.priceMode,
+		netPrice: form.netPrice,
+		grossPrice: form.grossPrice,
+		vatRate: form.vatRate,
+		...productFieldsFrom(additionalFields),
+	};
+}
+
+export function updateProductInput(form: ProductPriceForm, updateFields: CollectionValues): ProductInput {
+	return {
+		title: collectionText(updateFields.title),
+		priceMode: form.priceMode,
+		netPrice: form.netPrice,
+		grossPrice: form.grossPrice,
+		vatRate: form.vatRate,
+		...productFieldsFrom(updateFields),
+		clearFields: collectionList(updateFields.clearFields),
+	};
+}
+
+function productFieldsFrom(fields: CollectionValues): ProductInput {
+	return {
+		title2: collectionText(fields.title2),
+		unit: collectionText(fields.unit),
+		barcode: collectionText(fields.barcode),
+		notes: collectionText(fields.notes),
+	};
+}
 
 export function buildProductBody(input: ProductInput): ProductBody {
 	const body: ProductBody = {};

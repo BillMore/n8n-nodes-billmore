@@ -5,9 +5,10 @@ import {
 	type INodeProperties,
 } from 'n8n-workflow';
 
+import { asCollection } from '../../shared/collection';
 import { idLocator, recordUrl, type RecordPath } from '../../shared/locators';
 import { listBillmore } from '../../shared/list';
-import { buildProductBody } from './body';
+import { buildProductBody, createProductInput, updateProductInput } from './body';
 
 const productResource = { resource: ['product'] };
 
@@ -135,10 +136,6 @@ export const productFields: INodeProperties[] = [
 		required: true,
 		displayOptions: when(['create']),
 	}),
-	textField('Title', 'updateProductTitle', 'New name. Leave empty to keep the current name.', {
-		displayOptions: when(['update']),
-	}),
-	textField('Item Description', 'title2', 'Second line under the product name'),
 	{
 		displayName: 'Price',
 		name: 'priceMode',
@@ -196,31 +193,48 @@ export const productFields: INodeProperties[] = [
 		'VAT percentage, for example 19',
 		when(['update'], { updatePriceMode: ['net', 'gross'], updateChangeVatRate: [true] }),
 	),
-	textField('Unit', 'unit', 'Unit of the quantity, for example h or pcs', { placeholder: 'e.g. h' }),
-	textField('Barcode', 'barcode', 'Barcode or SKU'),
 	{
-		displayName: 'Notes',
-		name: 'productNotes',
-		type: 'string',
-		typeOptions: { rows: 3 },
-		default: '',
-		displayOptions: when(['create', 'update']),
-		description: 'Internal notes. Leave empty on update to keep the current notes. To remove them, use Clear Fields.',
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: when(['create']),
+		options: [
+			textField('Barcode', 'barcode', 'Barcode or SKU'),
+			textField('Item Description', 'title2', 'Second line under the product name'),
+			notesField(false),
+			textField('Unit', 'unit', 'Unit of the quantity, for example h or pcs', { placeholder: 'e.g. h' }),
+		],
 	},
 	{
-		displayName: 'Clear Fields',
-		name: 'clearFields',
-		type: 'multiOptions',
-		default: [],
+		displayName: 'Update Fields',
+		name: 'updateFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
 		displayOptions: when(['update']),
 		options: [
-			{ name: 'Barcode', value: 'barcode' },
-			{ name: 'Item Description', value: 'title2' },
-			{ name: 'Notes', value: 'notes' },
-			{ name: 'Unit', value: 'unit' },
+			textField('Barcode', 'barcode', 'Barcode or SKU'),
+			{
+				displayName: 'Clear Fields',
+				name: 'clearFields',
+				type: 'multiOptions',
+				default: [],
+				options: [
+					{ name: 'Barcode', value: 'barcode' },
+					{ name: 'Item Description', value: 'title2' },
+					{ name: 'Notes', value: 'notes' },
+					{ name: 'Unit', value: 'unit' },
+				],
+				description:
+					'Fields to empty on the product. A value set in Update Fields for the same field is ignored. The title and the price stay.',
+			},
+			textField('Item Description', 'title2', 'Second line under the product name'),
+			notesField(true),
+			textField('Title', 'title', 'New name of the product'),
+			textField('Unit', 'unit', 'Unit of the quantity, for example h or pcs', { placeholder: 'e.g. h' }),
 		],
-		description:
-			'Fields to empty on the product. A value entered above for the same field is ignored. The title and the price stay.',
 	},
 ];
 
@@ -235,9 +249,19 @@ function textField(
 		name,
 		type: 'string',
 		default: '',
-		displayOptions: when(['create', 'update']),
 		description,
 		...extra,
+	};
+}
+
+function notesField(update: boolean): INodeProperties {
+	return {
+		displayName: 'Notes',
+		name: 'notes',
+		type: 'string',
+		typeOptions: { rows: 3 },
+		default: '',
+		description: update ? 'Internal notes. To remove them, use Clear Fields.' : 'Internal notes',
 	};
 }
 
@@ -252,6 +276,7 @@ function numberField(
 		name,
 		type: 'number',
 		default: 0,
+		required: true,
 		displayOptions,
 		description,
 	};
@@ -262,20 +287,20 @@ async function createPreSend(
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
 	const priceMode = this.getNodeParameter('priceMode', '') as string;
-	const body = buildProductBody({
-		title: this.getNodeParameter('title', '') as string,
-		title2: this.getNodeParameter('title2', '') as string,
-		priceMode,
-		netPrice: priceMode === 'net' ? this.getNodeParameter('productNetPrice', 0) : undefined,
-		grossPrice: priceMode === 'gross' ? this.getNodeParameter('productGrossPrice', 0) : undefined,
-		vatRate:
-			priceMode === 'net' || priceMode === 'gross'
-				? this.getNodeParameter('productVatRate', 0)
-				: undefined,
-		unit: this.getNodeParameter('unit', '') as string,
-		barcode: this.getNodeParameter('barcode', '') as string,
-		notes: this.getNodeParameter('productNotes', '') as string,
-	});
+	const input = createProductInput(
+		{
+			title: this.getNodeParameter('title', '') as string,
+			priceMode,
+			netPrice: priceMode === 'net' ? this.getNodeParameter('productNetPrice', 0) : undefined,
+			grossPrice: priceMode === 'gross' ? this.getNodeParameter('productGrossPrice', 0) : undefined,
+			vatRate:
+				priceMode === 'net' || priceMode === 'gross'
+					? this.getNodeParameter('productVatRate', 0)
+					: undefined,
+		},
+		asCollection(this.getNodeParameter('additionalFields', {})),
+	);
+	const body = buildProductBody(input);
 	if (!body.title) {
 		throw new NodeOperationError(this.getNode(), 'Enter the product title');
 	}
@@ -291,18 +316,16 @@ async function updatePreSend(
 	const changeVatRate =
 		(priceMode === 'net' || priceMode === 'gross') &&
 		(this.getNodeParameter('updateChangeVatRate', false) as boolean);
-	requestOptions.body = buildProductBody({
-		title: this.getNodeParameter('updateProductTitle', '') as string,
-		title2: this.getNodeParameter('title2', '') as string,
-		priceMode,
-		netPrice: priceMode === 'net' ? this.getNodeParameter('updateProductNetPrice', 0) : undefined,
-		grossPrice: priceMode === 'gross' ? this.getNodeParameter('updateProductGrossPrice', 0) : undefined,
-		vatRate: changeVatRate ? this.getNodeParameter('updateProductVatRate', 0) : undefined,
-		unit: this.getNodeParameter('unit', '') as string,
-		barcode: this.getNodeParameter('barcode', '') as string,
-		notes: this.getNodeParameter('productNotes', '') as string,
-		clearFields: this.getNodeParameter('clearFields', []) as string[],
-	});
+	const input = updateProductInput(
+		{
+			priceMode,
+			netPrice: priceMode === 'net' ? this.getNodeParameter('updateProductNetPrice', 0) : undefined,
+			grossPrice: priceMode === 'gross' ? this.getNodeParameter('updateProductGrossPrice', 0) : undefined,
+			vatRate: changeVatRate ? this.getNodeParameter('updateProductVatRate', 0) : undefined,
+		},
+		asCollection(this.getNodeParameter('updateFields', {})),
+	);
+	requestOptions.body = buildProductBody(input);
 	return requestOptions;
 }
 

@@ -5,6 +5,13 @@
  * so the API never sees both.
  */
 
+import {
+	collectionFlag,
+	collectionList,
+	collectionText,
+	type CollectionValues,
+} from '../../shared/collection';
+
 export interface DocumentBody {
 	[key: string]: unknown;
 }
@@ -103,6 +110,119 @@ export interface UpdateDocumentInput {
 	buyerReference?: string;
 	orderReference?: string;
 	clearFields?: string[];
+}
+
+/** Top-level create fields. The service date counts only when its picker is `set`. */
+export interface CreateDocumentForm {
+	type: string;
+	exportType?: string;
+	clientMode?: string;
+	clientId?: unknown;
+	client?: ClientFields;
+	lines: unknown;
+	serviceDateMode?: string;
+	serviceDate?: string;
+	serviceDateType?: string;
+	serviceDateEnd?: string;
+	paidMode?: string;
+	paidDate?: string;
+	paidNotes?: string;
+}
+
+/** Top-level update fields: the pickers and the fields each picker shows. */
+export type UpdateDocumentForm = Pick<
+	UpdateDocumentInput,
+	| 'serviceDateMode'
+	| 'serviceDate'
+	| 'serviceDateType'
+	| 'serviceDateEnd'
+	| 'clientMode'
+	| 'clientId'
+	| 'client'
+	| 'paidMode'
+	| 'paidDate'
+	| 'paidNotes'
+	| 'sentMode'
+	| 'sentDate'
+	| 'sentNotes'
+	| 'customStatusMode'
+	| 'customStatusName'
+	| 'customStatusDate'
+	| 'customStatusNotes'
+>;
+
+export function createDocumentInput(
+	form: CreateDocumentForm,
+	additionalFields: CollectionValues,
+): CreateDocumentInput {
+	const withServiceDate = form.serviceDateMode === 'set';
+	return {
+		type: form.type,
+		exportType: form.exportType,
+		clientMode: form.clientMode,
+		clientId: form.clientId,
+		client: form.client,
+		lines: form.lines,
+		serviceDate: withServiceDate ? form.serviceDate : undefined,
+		serviceDateType: withServiceDate ? form.serviceDateType : undefined,
+		serviceDateEnd: withServiceDate ? form.serviceDateEnd : undefined,
+		paidMode: form.paidMode,
+		paidDate: form.paidDate,
+		paidNotes: form.paidNotes,
+		...sharedDocumentFields(additionalFields),
+		number: collectionText(additionalFields.number),
+	};
+}
+
+export function updateDocumentInput(
+	form: UpdateDocumentForm,
+	updateFields: CollectionValues,
+): UpdateDocumentInput {
+	return {
+		serviceDateMode: form.serviceDateMode,
+		serviceDate: form.serviceDate,
+		serviceDateType: form.serviceDateType,
+		serviceDateEnd: form.serviceDateEnd,
+		clientMode: form.clientMode,
+		clientId: form.clientId,
+		client: form.client,
+		paidMode: form.paidMode,
+		paidDate: form.paidDate,
+		paidNotes: form.paidNotes,
+		sentMode: form.sentMode,
+		sentDate: form.sentDate,
+		sentNotes: form.sentNotes,
+		customStatusMode: form.customStatusMode,
+		customStatusName: form.customStatusName,
+		customStatusDate: form.customStatusDate,
+		customStatusNotes: form.customStatusNotes,
+		...sharedDocumentFields(updateFields),
+		exportType: collectionText(updateFields.exportType),
+		lines: updateFields.lines,
+		clearFields: collectionList(updateFields.clearFields),
+	};
+}
+
+/** Body of Cancel: the reason only when it has text. */
+export function cancelDocumentBody(options: CollectionValues): DocumentBody {
+	const reason = collectionText(options.cancellationReason)?.trim();
+	return reason ? { cancellationReason: reason } : {};
+}
+
+function sharedDocumentFields(fields: CollectionValues) {
+	return {
+		date: collectionText(fields.date),
+		dueDate: collectionText(fields.dueDate),
+		introduction: collectionText(fields.introduction),
+		notes: collectionText(fields.notes),
+		language: collectionText(fields.language),
+		priceLayout: collectionText(fields.priceLayout),
+		vatRegulation: collectionText(fields.vatRegulation),
+		discountRate: fields.discountRate,
+		buyerReference: collectionText(fields.buyerReference),
+		orderReference: collectionText(fields.orderReference),
+		finalized: collectionFlag(fields.finalized),
+	};
 }
 
 /** What the API reads as "remove". A `null` due date follows the payment term again. */

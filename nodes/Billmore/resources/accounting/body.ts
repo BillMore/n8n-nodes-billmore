@@ -5,6 +5,8 @@
  * Position amounts stay in the company currency.
  */
 
+import { collectionList, collectionText, type CollectionValues } from '../../shared/collection';
+
 export interface AccountingBody {
 	[key: string]: unknown;
 }
@@ -39,6 +41,52 @@ export interface AccountingInput {
 
 /** `null` removes the stored value. A paid date and the foreign currency have their own controls. */
 const CLEARABLE = new Set(['documentNumber', 'dueDate', 'serviceDate', 'clientId']);
+
+type ForeignForm = Pick<
+	AccountingInput,
+	'currencyMode' | 'foreignAmount' | 'foreignCurrencyCode' | 'foreignAmountSource' | 'foreignRate' | 'foreignRateDate'
+>;
+
+/** Top-level create fields: the required ones, and the pickers with the fields they show. */
+export type AccountingCreateForm = ForeignForm &
+	Pick<AccountingInput, 'type' | 'date' | 'paymentStatus' | 'paidDate' | 'priceLayout' | 'positions'>;
+
+/** Top-level update fields: the pickers with the fields they show. */
+export type AccountingUpdateForm = ForeignForm &
+	Pick<AccountingInput, 'paymentStatus' | 'paidDate' | 'clearPaidDate'>;
+
+export function createAccountingInput(
+	form: AccountingCreateForm,
+	additionalFields: CollectionValues,
+): AccountingInput {
+	return {
+		...form,
+		...sharedAccountingFields(additionalFields),
+	};
+}
+
+export function updateAccountingInput(
+	form: AccountingUpdateForm,
+	updateFields: CollectionValues,
+): AccountingInput {
+	return {
+		...form,
+		...sharedAccountingFields(updateFields),
+		date: collectionText(updateFields.date),
+		priceLayout: collectionText(updateFields.priceLayout),
+		positions: updateFields.positions,
+		clearFields: collectionList(updateFields.clearFields),
+	};
+}
+
+function sharedAccountingFields(fields: CollectionValues) {
+	return {
+		clientId: fields.clientId,
+		documentNumber: collectionText(fields.documentNumber),
+		dueDate: collectionText(fields.dueDate),
+		serviceDate: collectionText(fields.serviceDate),
+	};
+}
 
 export function buildAccountingBody(input: AccountingInput): AccountingBody {
 	const body: AccountingBody = {};

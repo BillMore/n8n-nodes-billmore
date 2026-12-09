@@ -137,12 +137,14 @@
       "parameters": {
         "resource": "contact",
         "operation": "create",
-        "name": "Test GmbH",
         "contactType": "client",
-        "email": "test@example.com",
-        "address1": "Musterstraße 1",
-        "address2": "10115 Berlin",
-        "contactCountryCode": "DE"
+        "name": "Test GmbH",
+        "additionalFields": {
+          "address1": "Musterstraße 1",
+          "address2": "10115 Berlin",
+          "countryCode": "DE",
+          "email": "test@example.com"
+        }
       },
       "id": "bdc8b7fa-b240-5ce8-82e1-1ee48a8216c3",
       "name": "Create contact",
@@ -168,9 +170,11 @@
           "mode": "id",
           "value": "={{ $('Create contact').item.json.id }}"
         },
-        "name2": "Super Cool",
-        "updateContactCountryCode": "DE",
-        "contactPerson": "Max Mustermann"
+        "updateFields": {
+          "contactPerson": "Max Mustermann",
+          "countryCode": "DE",
+          "name2": "Super Cool"
+        }
       },
       "id": "9b720949-b58e-5a60-ad2f-6a7b1796ad5d",
       "name": "Update contact",
@@ -327,9 +331,7 @@
         "resource": "document",
         "operation": "create",
         "type": "invoice",
-        "date": "2026-10-26T00:00:00.000Z",
-        "serviceDate": "2026-10-26T00:00:00.000Z",
-        "serviceDateType": "service-date",
+        "exportType": "factur-x",
         "clientMode": "inline",
         "client": {
           "name": "Mein Kunde",
@@ -350,12 +352,16 @@
             }
           ]
         },
-        "priceLayout": "net",
-        "vatRegulation": "reverse-charge",
-        "exportType": "factur-x",
-        "language": "de",
+        "createServiceDateMode": "set",
+        "serviceDate": "2026-10-26T00:00:00.000Z",
+        "serviceDateType": "service-date",
         "paidMode": "unpaid",
-        "finalized": false
+        "additionalFields": {
+          "date": "2026-10-26T00:00:00.000Z",
+          "language": "de",
+          "priceLayout": "net",
+          "vatRegulation": "reverse-charge"
+        }
       },
       "id": "e06a6211-b57c-5572-a20b-429e56a980bf",
       "name": "Create Factur-X invoice",
@@ -406,12 +412,14 @@
           "mode": "id",
           "value": "={{ $('Create Factur-X invoice').item.json.id }}"
         },
-        "finalized": true,
         "serviceDateMode": "keep",
         "updateClientMode": "keep",
         "updatePaidMode": "keep",
         "sentMode": "keep",
-        "customStatusMode": "keep"
+        "customStatusMode": "keep",
+        "updateFields": {
+          "finalized": true
+        }
       },
       "id": "7a478411-7164-560c-9b4b-4ef404507c97",
       "name": "Finalize Factur-X invoice",
@@ -499,9 +507,7 @@
         "resource": "document",
         "operation": "create",
         "type": "invoice",
-        "date": "2026-10-26T00:00:00.000Z",
-        "serviceDate": "2026-10-26T00:00:00.000Z",
-        "serviceDateType": "service-date",
+        "exportType": "pdf",
         "clientMode": "existing",
         "clientId": {
           "__rl": true,
@@ -520,12 +526,16 @@
             }
           ]
         },
-        "exportType": "pdf",
-        "language": "de",
+        "createServiceDateMode": "set",
+        "serviceDate": "2026-10-26T00:00:00.000Z",
+        "serviceDateType": "service-date",
         "paidMode": "paid",
         "paidDate": "2026-10-26T00:00:00.000Z",
         "paidNotes": "PayPal",
-        "finalized": false
+        "additionalFields": {
+          "date": "2026-10-26T00:00:00.000Z",
+          "language": "de"
+        }
       },
       "id": "d1e9c1a1-3b4a-53ea-aec9-f0f606b8d5e0",
       "name": "Create PDF invoice",
@@ -551,14 +561,15 @@
           "mode": "id",
           "value": "={{ $('Create PDF invoice').item.json.id }}"
         },
-        "introduction": "Hallo Guten Tag.",
-        "notes": "Bitte schnell zahlen.",
-        "updatePaidMode": "unpaid",
         "serviceDateMode": "keep",
         "updateClientMode": "keep",
+        "updatePaidMode": "unpaid",
         "sentMode": "keep",
         "customStatusMode": "keep",
-        "finalized": false
+        "updateFields": {
+          "introduction": "Hallo Guten Tag.",
+          "notes": "Bitte schnell zahlen."
+        }
       },
       "id": "01b9eb06-abd3-5e41-8c9e-8a98d96bd5a5",
       "name": "Update PDF invoice",
@@ -587,7 +598,9 @@
         "recipient": "you@example.com",
         "subject": "n8n Test Email",
         "message": "Hallo, das ist ein Test von der n8n Automation.",
-        "sendCopy": false
+        "options": {
+          "sendCopy": false
+        }
       },
       "id": "d1bcc1ae-3f5f-58c7-8cba-60e4d1133fbb",
       "name": "Send invoice",
@@ -650,9 +663,7 @@
         "resource": "document",
         "operation": "create",
         "type": "invoice",
-        "date": "2026-10-26T00:00:00.000Z",
-        "serviceDate": "2026-10-26T00:00:00.000Z",
-        "serviceDateType": "service-date",
+        "exportType": "xrechnung",
         "clientMode": "inline",
         "client": {
           "name": "XRechnung Test",
@@ -679,12 +690,16 @@
             }
           ]
         },
-        "introduction": "HI und Danke",
-        "notes": "LG",
-        "exportType": "xrechnung",
-        "language": "de",
+        "createServiceDateMode": "set",
+        "serviceDate": "2026-10-26T00:00:00.000Z",
+        "serviceDateType": "service-date",
         "paidMode": "unpaid",
-        "finalized": false
+        "additionalFields": {
+          "date": "2026-10-26T00:00:00.000Z",
+          "introduction": "HI und Danke",
+          "language": "de",
+          "notes": "LG"
+        }
       },
       "id": "a7e425a7-f3b0-5e7e-93f4-634530b81458",
       "name": "Create XRechnung",
@@ -847,11 +862,13 @@
           "mode": "id",
           "value": "={{ $('Create product').item.json.id }}"
         },
-        "title2": "Voll cool!",
         "updatePriceMode": "gross",
         "updateProductGrossPrice": 200,
         "updateChangeVatRate": true,
-        "updateProductVatRate": 0
+        "updateProductVatRate": 0,
+        "updateFields": {
+          "title2": "Voll cool!"
+        }
       },
       "id": "27f2ab90-0b45-581e-a925-ef3ddbe0f560",
       "name": "Update product",
@@ -967,13 +984,7 @@
         "operation": "create",
         "bookingType": "expense",
         "bookingDate": "2026-10-26T00:00:00.000Z",
-        "bookingDocumentNumber": "100",
-        "paymentStatus": "paid",
-        "bookingPaidDate": "2026-10-26T00:00:00.000Z",
-        "bookingDueDate": "2026-10-26T00:00:00.000Z",
-        "bookingServiceDate": "2026-10-26T00:00:00.000Z",
         "bookingPriceLayout": "gross",
-        "currencyMode": "",
         "positions": {
           "position": [
             {
@@ -983,6 +994,14 @@
               "account": 5200
             }
           ]
+        },
+        "paymentStatus": "paid",
+        "bookingPaidDate": "2026-10-26T00:00:00.000Z",
+        "currencyMode": "",
+        "additionalFields": {
+          "documentNumber": "100",
+          "dueDate": "2026-10-26T00:00:00.000Z",
+          "serviceDate": "2026-10-26T00:00:00.000Z"
         }
       },
       "id": "9611ea1d-8f9c-5cc9-9848-848d969f80d9",
@@ -1010,7 +1029,6 @@
           "value": "={{ $('Create expense booking').item.json.id }}"
         },
         "updatePaymentStatus": "",
-        "updateBookingPriceLayout": "",
         "updateCurrencyMode": ""
       },
       "id": "1f354ac7-f4cd-5427-a10b-39a2eb569cd0",

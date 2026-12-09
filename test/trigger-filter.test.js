@@ -1,7 +1,33 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { pickNewItems } = require('../dist/nodes/Billmore/trigger/filter.js');
+const { pickNewItems, triggerSettings } = require('../dist/nodes/Billmore/trigger/filter.js');
+
+test('trigger options default to any document type and 10 items', () => {
+	assert.deepEqual(triggerSettings('document', {}), { documentType: '', maxItems: 10 });
+});
+
+test('trigger options are read from the Options collection', () => {
+	assert.deepEqual(triggerSettings('document', { documentType: 'invoice', maxItems: 25 }), {
+		documentType: 'invoice',
+		maxItems: 25,
+	});
+});
+
+test('document type counts only for the document event', () => {
+	assert.deepEqual(triggerSettings('contact', { documentType: 'invoice', maxItems: '7' }), {
+		documentType: '',
+		maxItems: 7,
+	});
+});
+
+test('max items becomes a whole number from 1 to 100', () => {
+	assert.equal(triggerSettings('document', { maxItems: 500 }).maxItems, 100);
+	assert.equal(triggerSettings('document', { maxItems: 0 }).maxItems, 1);
+	assert.equal(triggerSettings('document', { maxItems: 3.7 }).maxItems, 3);
+	assert.equal(triggerSettings('document', { maxItems: 'abc' }).maxItems, 10);
+	assert.equal(triggerSettings('document', { maxItems: '' }).maxItems, 10);
+});
 
 const newestFirst = [
 	{ id: 'c', createdAt: '2026-03-03T00:00:00.000Z' },

@@ -3,14 +3,14 @@ import {
 	type IExecuteSingleFunctions,
 	type IHttpRequestOptions,
 	type INodeProperties,
-	type INodePropertyOptions,
 } from 'n8n-workflow';
 
+import { asCollection } from '../../shared/collection';
 import { countryOptions } from '../../shared/countries';
 import { idLocator, recordUrl, type RecordPath } from '../../shared/locators';
 import { contactListKeys } from '../../shared/simplify';
 import { listBillmore } from '../../shared/list';
-import { buildContactBody, type ContactInput } from './body';
+import { buildContactBody, createContactInput, updateContactInput } from './body';
 
 const contactResource = { resource: ['contact'] };
 
@@ -34,10 +34,6 @@ const vatChoices = [
 	{ name: 'Reverse Charge', value: 'reverse-charge' },
 	{ name: 'Standard', value: 'standard' },
 ];
-
-function withEmpty(label: string, options: INodePropertyOptions[]): INodePropertyOptions[] {
-	return [{ name: label, value: '' }, ...options].sort((a, b) => a.name.localeCompare(b.name));
-}
 
 export const contactOperations: INodeProperties = {
 	displayName: 'Operation',
@@ -109,6 +105,71 @@ export const contactOperations: INodeProperties = {
 	],
 };
 
+const countryField: INodeProperties = {
+	displayName: 'Country',
+	name: 'countryCode',
+	type: 'options',
+	default: 'DE',
+	options: countryOptions,
+	description: 'Country of the address',
+};
+
+const vatRegulationField: INodeProperties = {
+	displayName: 'VAT Regulation',
+	name: 'vatRegulation',
+	type: 'options',
+	default: 'standard',
+	options: vatChoices,
+	description: 'VAT rule for documents created from this contact',
+};
+
+function customFieldsField(update: boolean): INodeProperties {
+	return {
+		displayName: 'Custom Fields',
+		name: 'customFields',
+		type: 'fixedCollection',
+		typeOptions: { multipleValues: true },
+		placeholder: 'Add Custom Field',
+		default: {},
+		description: update
+			? 'Extra key and value pairs. If you add any, they replace the custom fields already stored on the contact.'
+			: 'Extra key and value pairs',
+		options: [
+			{
+				displayName: 'Custom Field',
+				name: 'field',
+				values: [
+					{
+						displayName: 'Key',
+						name: 'key',
+						type: 'string',
+						default: '',
+						description: 'Name of the custom field',
+					},
+					{
+						displayName: 'Value',
+						name: 'value',
+						type: 'string',
+						default: '',
+						description: 'Value of the custom field',
+					},
+				],
+			},
+		],
+	};
+}
+
+function notesField(update: boolean): INodeProperties {
+	return {
+		displayName: 'Notes',
+		name: 'notes',
+		type: 'string',
+		typeOptions: { rows: 3 },
+		default: '',
+		description: update ? 'Internal notes. To remove them, use Clear Fields.' : 'Internal notes',
+	};
+}
+
 export const contactFields: INodeProperties[] = [
 	{
 		...idLocator({
@@ -143,141 +204,102 @@ export const contactFields: INodeProperties[] = [
 		name: 'contactType',
 		type: 'options',
 		default: 'client',
+		required: true,
 		options: contactTypes,
 		displayOptions: when(['create']),
 		description: 'Client, supplier, or other',
 	},
-	{
-		displayName: 'Type',
-		name: 'updateContactType',
-		type: 'options',
-		default: '',
-		options: withEmpty('Keep Current', contactTypes),
-		displayOptions: when(['update']),
-		description: 'Leave this on keep current to leave the stored type unchanged',
-	},
 	textField('Name', 'name', 'Name of the contact', { required: true, displayOptions: when(['create']) }),
-	textField('Name', 'updateContactName', 'New name. Leave empty to keep the current name.', {
-		displayOptions: when(['update']),
-	}),
-	textField('Name Line 2', 'name2', 'Second name line, for example a department'),
-	textField('Client Number', 'clientNumber', 'Your own number for this contact. It must be unique.', {
-		placeholder: 'e.g. 10042',
-	}),
-	textField('Address Line 1', 'address1', 'First address line'),
-	textField('Address Line 2', 'address2', 'Second address line'),
-	textField('Address Line 3', 'address3', 'Third address line'),
 	{
-		displayName: 'Country',
-		name: 'contactCountryCode',
-		type: 'options',
-		default: '',
-		options: withEmpty('No Country', countryOptions),
-		displayOptions: when(['create']),
-		description: 'Country of the address. Leave this on no country to skip it.',
-	},
-	{
-		displayName: 'Country',
-		name: 'updateContactCountryCode',
-		type: 'options',
-		default: '',
-		options: withEmpty('Keep Current', countryOptions),
-		displayOptions: when(['update']),
-		description: 'Leave this on keep current to leave the stored country unchanged',
-	},
-	textField('Contact Person', 'contactPerson', 'Person to reach at this contact'),
-	textField('Email', 'email', 'Email address', { placeholder: 'e.g. name@company.com' }),
-	textField('Phone', 'phone', 'Phone number', { placeholder: 'e.g. +49 170 123456' }),
-	textField('Tax Number', 'taxNumber', 'Tax number or VAT ID'),
-	textField('IBAN', 'iban', 'Bank account IBAN'),
-	textField('Creditor Number', 'creditorNumber', 'Number used when this contact is a supplier'),
-	textField('Debtor Number', 'debtorNumber', 'Number used when this contact is a customer'),
-	{
-		displayName: 'VAT Regulation',
-		name: 'contactVatRegulation',
-		type: 'options',
-		default: '',
-		options: withEmpty('No VAT Rule', vatChoices),
-		displayOptions: when(['create']),
-		description: 'VAT rule for documents created from this contact',
-	},
-	{
-		displayName: 'VAT Regulation',
-		name: 'updateContactVatRegulation',
-		type: 'options',
-		default: '',
-		options: withEmpty('Keep Current', vatChoices),
-		displayOptions: when(['update']),
-		description: 'Leave this on keep current to leave the stored VAT rule unchanged',
-	},
-	{
-		displayName: 'Notes',
-		name: 'contactNotes',
-		type: 'string',
-		typeOptions: { rows: 3 },
-		default: '',
-		displayOptions: when(['create', 'update']),
-		description: 'Internal notes. Leave empty on update to keep the current notes. To remove them, use Clear Fields.',
-	},
-	{
-		displayName: 'Custom Fields',
-		name: 'customFields',
-		type: 'fixedCollection',
-		typeOptions: { multipleValues: true },
-		placeholder: 'Add Custom Field',
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
 		default: {},
-		displayOptions: when(['create', 'update']),
-		description:
-			'Extra key and value pairs. If you add any, they replace the custom fields already stored on the contact.',
+		displayOptions: when(['create']),
 		options: [
-			{
-				displayName: 'Custom Field',
-				name: 'field',
-				values: [
-					{
-						displayName: 'Key',
-						name: 'key',
-						type: 'string',
-						default: '',
-						description: 'Name of the custom field',
-					},
-					{
-						displayName: 'Value',
-						name: 'value',
-						type: 'string',
-						default: '',
-						description: 'Value of the custom field',
-					},
-				],
-			},
+			textField('Address Line 1', 'address1', 'First address line'),
+			textField('Address Line 2', 'address2', 'Second address line'),
+			textField('Address Line 3', 'address3', 'Third address line'),
+			textField('Client Number', 'clientNumber', 'Your own number for this contact. It must be unique.', {
+				placeholder: 'e.g. 10042',
+			}),
+			textField('Contact Person', 'contactPerson', 'Person to reach at this contact'),
+			countryField,
+			textField('Creditor Number', 'creditorNumber', 'Number used when this contact is a supplier'),
+			customFieldsField(false),
+			textField('Debtor Number', 'debtorNumber', 'Number used when this contact is a customer'),
+			textField('Email', 'email', 'Email address', { placeholder: 'e.g. name@company.com' }),
+			textField('IBAN', 'iban', 'Bank account IBAN'),
+			textField('Name Line 2', 'name2', 'Second name line, for example a department'),
+			notesField(false),
+			textField('Phone', 'phone', 'Phone number', { placeholder: 'e.g. +49 170 123456' }),
+			textField('Tax Number', 'taxNumber', 'Tax number or VAT ID'),
+			vatRegulationField,
 		],
 	},
 	{
-		displayName: 'Clear Fields',
-		name: 'clearFields',
-		type: 'multiOptions',
-		default: [],
+		displayName: 'Update Fields',
+		name: 'updateFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
 		displayOptions: when(['update']),
 		options: [
-			{ name: 'Address Line 1', value: 'address1' },
-			{ name: 'Address Line 2', value: 'address2' },
-			{ name: 'Address Line 3', value: 'address3' },
-			{ name: 'Client Number', value: 'clientNumber' },
-			{ name: 'Contact Person', value: 'contactPerson' },
-			{ name: 'Country', value: 'countryCode' },
-			{ name: 'Creditor Number', value: 'creditorNumber' },
-			{ name: 'Custom Fields', value: 'customFields' },
-			{ name: 'Debtor Number', value: 'debtorNumber' },
-			{ name: 'Email', value: 'email' },
-			{ name: 'IBAN', value: 'iban' },
-			{ name: 'Name Line 2', value: 'name2' },
-			{ name: 'Notes', value: 'notes' },
-			{ name: 'Phone', value: 'phone' },
-			{ name: 'Tax Number', value: 'taxNumber' },
-			{ name: 'VAT Regulation', value: 'vatRegulation' },
+			textField('Address Line 1', 'address1', 'First address line'),
+			textField('Address Line 2', 'address2', 'Second address line'),
+			textField('Address Line 3', 'address3', 'Third address line'),
+			{
+				displayName: 'Clear Fields',
+				name: 'clearFields',
+				type: 'multiOptions',
+				default: [],
+				options: [
+					{ name: 'Address Line 1', value: 'address1' },
+					{ name: 'Address Line 2', value: 'address2' },
+					{ name: 'Address Line 3', value: 'address3' },
+					{ name: 'Client Number', value: 'clientNumber' },
+					{ name: 'Contact Person', value: 'contactPerson' },
+					{ name: 'Country', value: 'countryCode' },
+					{ name: 'Creditor Number', value: 'creditorNumber' },
+					{ name: 'Custom Fields', value: 'customFields' },
+					{ name: 'Debtor Number', value: 'debtorNumber' },
+					{ name: 'Email', value: 'email' },
+					{ name: 'IBAN', value: 'iban' },
+					{ name: 'Name Line 2', value: 'name2' },
+					{ name: 'Notes', value: 'notes' },
+					{ name: 'Phone', value: 'phone' },
+					{ name: 'Tax Number', value: 'taxNumber' },
+					{ name: 'VAT Regulation', value: 'vatRegulation' },
+				],
+				description:
+					'Fields to empty on the contact. A value set in Update Fields for the same field is ignored. The name and the type stay.',
+			},
+			textField('Client Number', 'clientNumber', 'Your own number for this contact. It must be unique.', {
+				placeholder: 'e.g. 10042',
+			}),
+			textField('Contact Person', 'contactPerson', 'Person to reach at this contact'),
+			countryField,
+			textField('Creditor Number', 'creditorNumber', 'Number used when this contact is a supplier'),
+			customFieldsField(true),
+			textField('Debtor Number', 'debtorNumber', 'Number used when this contact is a customer'),
+			textField('Email', 'email', 'Email address', { placeholder: 'e.g. name@company.com' }),
+			textField('IBAN', 'iban', 'Bank account IBAN'),
+			textField('Name', 'name', 'New name of the contact'),
+			textField('Name Line 2', 'name2', 'Second name line, for example a department'),
+			notesField(true),
+			textField('Phone', 'phone', 'Phone number', { placeholder: 'e.g. +49 170 123456' }),
+			textField('Tax Number', 'taxNumber', 'Tax number or VAT ID'),
+			{
+				displayName: 'Type',
+				name: 'type',
+				type: 'options',
+				default: 'client',
+				options: contactTypes,
+				description: 'Client, supplier, or other',
+			},
+			vatRegulationField,
 		],
-		description:
-			'Fields to empty on the contact. A value entered above for the same field is ignored. The name and the type stay.',
 	},
 ];
 
@@ -292,39 +314,8 @@ function textField(
 		name,
 		type: 'string',
 		default: '',
-		displayOptions: when(['create', 'update']),
 		description,
 		...extra,
-	};
-}
-
-function contactInput(context: IExecuteSingleFunctions, update: boolean): ContactInput {
-	return {
-		type: context.getNodeParameter(update ? 'updateContactType' : 'contactType', '') as string,
-		name: context.getNodeParameter(update ? 'updateContactName' : 'name', '') as string,
-		name2: context.getNodeParameter('name2', '') as string,
-		clientNumber: context.getNodeParameter('clientNumber', '') as string,
-		address1: context.getNodeParameter('address1', '') as string,
-		address2: context.getNodeParameter('address2', '') as string,
-		address3: context.getNodeParameter('address3', '') as string,
-		countryCode: context.getNodeParameter(
-			update ? 'updateContactCountryCode' : 'contactCountryCode',
-			'',
-		) as string,
-		contactPerson: context.getNodeParameter('contactPerson', '') as string,
-		email: context.getNodeParameter('email', '') as string,
-		phone: context.getNodeParameter('phone', '') as string,
-		taxNumber: context.getNodeParameter('taxNumber', '') as string,
-		iban: context.getNodeParameter('iban', '') as string,
-		creditorNumber: context.getNodeParameter('creditorNumber', '') as string,
-		debtorNumber: context.getNodeParameter('debtorNumber', '') as string,
-		vatRegulation: context.getNodeParameter(
-			update ? 'updateContactVatRegulation' : 'contactVatRegulation',
-			'',
-		) as string,
-		notes: context.getNodeParameter('contactNotes', '') as string,
-		customFields: context.getNodeParameter('customFields', {}),
-		clearFields: update ? (context.getNodeParameter('clearFields', []) as string[]) : undefined,
 	};
 }
 
@@ -332,7 +323,14 @@ async function createPreSend(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
-	const body = buildContactBody(contactInput(this, false));
+	const input = createContactInput(
+		{
+			type: this.getNodeParameter('contactType', '') as string,
+			name: this.getNodeParameter('name', '') as string,
+		},
+		asCollection(this.getNodeParameter('additionalFields', {})),
+	);
+	const body = buildContactBody(input);
 	if (!body.name) {
 		throw new NodeOperationError(this.getNode(), 'Enter the contact name');
 	}
@@ -344,7 +342,8 @@ async function updatePreSend(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
-	requestOptions.body = buildContactBody(contactInput(this, true));
+	const input = updateContactInput(asCollection(this.getNodeParameter('updateFields', {})));
+	requestOptions.body = buildContactBody(input);
 	return requestOptions;
 }
 

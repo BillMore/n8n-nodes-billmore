@@ -33,9 +33,7 @@
         "resource": "document",
         "operation": "create",
         "type": "invoice",
-        "date": "={{ $now.toISO() }}",
-        "serviceDate": "={{ $now.toISO() }}",
-        "serviceDateType": "service-date",
+        "exportType": "pdf",
         "clientMode": "inline",
         "client": {
           "name": "={{ $json.body.customerName }}"
@@ -52,9 +50,13 @@
             }
           ]
         },
-        "exportType": "pdf",
+        "createServiceDateMode": "set",
+        "serviceDate": "={{ $now.toISO() }}",
+        "serviceDateType": "service-date",
         "paidMode": "unpaid",
-        "finalized": false
+        "additionalFields": {
+          "date": "={{ $now.toISO() }}"
+        }
       },
       "id": "f6a7b8c9-d0e1-4234-f567-89abcdef0123",
       "name": "Create invoice",

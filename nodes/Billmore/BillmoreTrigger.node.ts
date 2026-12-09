@@ -12,6 +12,7 @@ import { billmoreApiRequest, type BillmorePage } from './shared/transport';
 import {
 	isAfterCursor,
 	pickNewItems,
+	triggerSettings,
 	type Stamped,
 	type TriggerCursor,
 } from './trigger/filter';
@@ -35,13 +36,6 @@ export class BillmoreTrigger implements INodeType {
 		outputs: [NodeConnectionTypes.Main],
 		properties: [
 			{
-				displayName:
-					'Set Poll Times to every 15 minutes. Each API key allows 5,000 requests per day, and a check every minute can use that up.',
-				name: 'pollHint',
-				type: 'notice',
-				default: '',
-			},
-			{
 				displayName: 'Event',
 				name: 'event',
 				type: 'options',
@@ -61,30 +55,38 @@ export class BillmoreTrigger implements INodeType {
 				],
 			},
 			{
-				displayName: 'Document Type',
-				name: 'documentType',
-				type: 'options',
-				noDataExpression: true,
-				default: '',
-				displayOptions: { show: { event: ['document'] } },
-				description: 'Only documents of this type start the workflow',
+				displayName: 'Options',
+				name: 'options',
+				type: 'collection',
+				placeholder: 'Add Option',
+				default: {},
 				options: [
-					{ name: 'Any', value: '' },
-					{ name: 'Delivery Note', value: 'delivery-note' },
-					{ name: 'Estimate', value: 'estimate' },
-					{ name: 'Invoice', value: 'invoice' },
-					{ name: 'Order Confirmation', value: 'order-confirmation' },
-					{ name: 'Purchase Order', value: 'purchase-order' },
+					{
+						displayName: 'Document Type',
+						name: 'documentType',
+						type: 'options',
+						noDataExpression: true,
+						default: 'invoice',
+						displayOptions: { show: { '/event': ['document'] } },
+						description: 'Only documents of this type start the workflow',
+						options: [
+							{ name: 'Delivery Note', value: 'delivery-note' },
+							{ name: 'Estimate', value: 'estimate' },
+							{ name: 'Invoice', value: 'invoice' },
+							{ name: 'Order Confirmation', value: 'order-confirmation' },
+							{ name: 'Purchase Order', value: 'purchase-order' },
+						],
+					},
+					{
+						displayName: 'Max Items',
+						name: 'maxItems',
+						type: 'number',
+						typeOptions: { minValue: 1, maxValue: 100 },
+						default: 10,
+						description:
+							'How many new items to send in one check. The rest are sent on the next check.',
+					},
 				],
-			},
-			{
-				displayName: 'Max Items',
-				name: 'maxItems',
-				type: 'number',
-				typeOptions: { minValue: 1, maxValue: 100 },
-				default: 10,
-				description:
-					'How many new items to send in one check. The rest are sent on the next check.',
 			},
 		],
 	};
@@ -92,9 +94,10 @@ export class BillmoreTrigger implements INodeType {
 	async poll(this: IPollFunctions): Promise<INodeExecutionData[][] | null> {
 		const manual = this.getMode() === 'manual';
 		const event = this.getNodeParameter('event', 'document') as string;
-		const maxItems = this.getNodeParameter('maxItems', 10) as number;
-		const documentType =
-			event === 'document' ? (this.getNodeParameter('documentType', '') as string) : '';
+		const { documentType, maxItems } = triggerSettings(
+			event,
+			this.getNodeParameter('options', {}) as IDataObject,
+		);
 		const scope = event === 'contact' ? 'contact' : `document:${documentType}`;
 
 		const staticData = this.getWorkflowStaticData('node');

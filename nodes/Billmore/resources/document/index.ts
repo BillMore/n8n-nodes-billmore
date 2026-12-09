@@ -7,12 +7,19 @@ import {
 } from 'n8n-workflow';
 
 import { downloadBillmoreFile } from '../../shared/binary';
+import { asCollection } from '../../shared/collection';
 import { BASE_URL } from '../../shared/constants';
 import { countryOptions } from '../../shared/countries';
 import { listBillmore } from '../../shared/list';
 import { idLocator, recordPath, recordUrl, type RecordPath } from '../../shared/locators';
 import { documentListKeys, simplifyItem } from '../../shared/simplify';
-import { buildCreateDocumentBody, buildUpdateDocumentBody } from './body';
+import {
+	buildCreateDocumentBody,
+	buildUpdateDocumentBody,
+	cancelDocumentBody,
+	createDocumentInput,
+	updateDocumentInput,
+} from './body';
 
 const documentResource = { resource: ['document'] };
 
@@ -34,6 +41,162 @@ const documentTypes = [
 	{ name: 'Order Confirmation', value: 'order-confirmation' },
 	{ name: 'Purchase Order', value: 'purchase-order' },
 ];
+
+const exportTypes = [
+	{ name: 'Factur-X / ZUGFeRD', value: 'factur-x' },
+	{ name: 'PDF', value: 'pdf' },
+	{ name: 'XRechnung', value: 'xrechnung' },
+];
+
+const serviceDateTypes = [
+	{ name: 'Delivery Date', value: 'delivery-date' },
+	{ name: 'Service Date', value: 'service-date' },
+	{ name: 'Service Period', value: 'service-period' },
+];
+
+const buyerReferenceField: INodeProperties = {
+	displayName: 'Buyer Reference',
+	name: 'buyerReference',
+	type: 'string',
+	default: '',
+	placeholder: 'e.g. 04011000-12345-34',
+	description: 'Buyer reference or Leitweg-ID for the e-invoice',
+};
+
+const orderReferenceField: INodeProperties = {
+	displayName: 'Order Reference',
+	name: 'orderReference',
+	type: 'string',
+	default: '',
+	placeholder: 'e.g. PO-2026-4711',
+	description: 'Purchase order reference of the buyer',
+};
+
+const finalizeField: INodeProperties = {
+	displayName: 'Finalize',
+	name: 'finalized',
+	type: 'boolean',
+	default: false,
+	description: 'Whether to finalize the document so its content can no longer change',
+};
+
+function dateField(update: boolean): INodeProperties {
+	return {
+		displayName: 'Date',
+		name: 'date',
+		type: 'dateTime',
+		default: '',
+		description: update ? 'New document date' : 'Document date. Without it, BillMore uses today.',
+	};
+}
+
+function discountRateField(update: boolean): INodeProperties {
+	return {
+		displayName: 'Discount Rate',
+		name: 'discountRate',
+		type: 'number',
+		default: 0,
+		typeOptions: { minValue: 0, maxValue: 100 },
+		description: update
+			? 'Percentage discount from 0 to 100. Zero is not sent. To remove the discount, use Clear Fields.'
+			: 'Percentage discount from 0 to 100. Zero means no discount.',
+	};
+}
+
+function dueDateField(update: boolean): INodeProperties {
+	if (update) {
+		return {
+			displayName: 'Due Date',
+			name: 'dueDate',
+			type: 'dateTime',
+			default: '',
+			description: 'Payment due date. Invoices only. To apply the payment term again, use Clear Fields.',
+		};
+	}
+	return {
+		displayName: 'Due Date',
+		name: 'dueDate',
+		type: 'dateTime',
+		default: '',
+		displayOptions: { show: { '/type': ['invoice'] } },
+		description: 'Payment due date. Without it, BillMore uses the payment term.',
+	};
+}
+
+function introductionField(update: boolean): INodeProperties {
+	return {
+		displayName: 'Introduction',
+		name: 'introduction',
+		type: 'string',
+		typeOptions: { rows: 3 },
+		default: '',
+		description: update
+			? 'Text above the line items. To remove it, use Clear Fields.'
+			: 'Text above the line items',
+	};
+}
+
+function notesField(update: boolean): INodeProperties {
+	return {
+		displayName: 'Notes',
+		name: 'notes',
+		type: 'string',
+		typeOptions: { rows: 3 },
+		default: '',
+		description: update
+			? 'Text below the line items. To remove it, use Clear Fields.'
+			: 'Text below the line items',
+	};
+}
+
+function languageField(update: boolean): INodeProperties {
+	return {
+		displayName: 'Language',
+		name: 'language',
+		type: 'options',
+		default: 'de',
+		options: [
+			{ name: 'English', value: 'en' },
+			{ name: 'German', value: 'de' },
+		],
+		description: update
+			? 'Language of the PDF labels'
+			: 'Language of the PDF labels. Without it, the company setting applies.',
+	};
+}
+
+function priceLayoutField(update: boolean): INodeProperties {
+	return {
+		displayName: 'Price Layout',
+		name: 'priceLayout',
+		type: 'options',
+		default: 'net',
+		options: [
+			{ name: 'Gross', value: 'gross' },
+			{ name: 'Net', value: 'net' },
+		],
+		description: update
+			? 'How prices are shown'
+			: 'How prices are shown. Without it, the company setting applies.',
+	};
+}
+
+function vatRegulationField(update: boolean): INodeProperties {
+	return {
+		displayName: 'VAT Regulation',
+		name: 'vatRegulation',
+		type: 'options',
+		default: 'standard',
+		options: [
+			{ name: 'Intra-Community Supply', value: 'intra-community-supply' },
+			{ name: 'Reverse Charge', value: 'reverse-charge' },
+			{ name: 'Standard', value: 'standard' },
+		],
+		description: update
+			? 'Tax rule for this document'
+			: 'Tax rule for this document. Without it, the company setting applies.',
+	};
+}
 
 function lineValues(): INodeProperties[] {
 	return [
@@ -175,7 +338,7 @@ function lineValues(): INodeProperties[] {
 function linesField(
 	name: string,
 	required: boolean,
-	displayOptions: INodeProperties['displayOptions'],
+	displayOptions?: INodeProperties['displayOptions'],
 ): INodeProperties {
 	return {
 		displayName: 'Lines',
@@ -184,11 +347,11 @@ function linesField(
 		typeOptions: { multipleValues: true },
 		placeholder: 'Add Line',
 		default: {},
-		required,
+		...(required ? { required } : {}),
 		description: required
 			? 'Priced lines and optional text blocks. At least one priced line is required.'
-			: 'Replaces every line on the document. Leave this out to keep the current lines.',
-		displayOptions,
+			: 'Replaces every line on the document',
+		...(displayOptions ? { displayOptions } : {}),
 		options: [
 			{
 				displayName: 'Line',
@@ -320,7 +483,7 @@ export const documentOperations: INodeProperties = {
 			description: 'Cancel a finalized invoice and create the cancellation file',
 			routing: {
 				request: { method: 'POST' },
-				send: { preSend: [recordUrl(documentPath('/cancel'))] },
+				send: { preSend: [recordUrl(documentPath('/cancel')), cancelPreSend] },
 			},
 		},
 		{
@@ -572,50 +735,14 @@ export const documentFields: INodeProperties[] = [
 		description: 'Kind of document to create',
 	},
 	{
-		displayName: 'Date',
-		name: 'date',
-		type: 'dateTime',
-		default: '',
-		displayOptions: when(['create', 'update']),
-		description: 'Document date. Leave empty on create to use today, and on update to keep the current date.',
-	},
-	{
-		displayName: 'Document Number',
-		name: 'number',
-		type: 'string',
-		default: '',
-		placeholder: 'e.g. RE-2026-0042',
-		displayOptions: when(['create']),
-		description: 'Leave empty and BillMore assigns the next number',
-	},
-	{
-		displayName: 'Service Date',
-		name: 'serviceDate',
-		type: 'dateTime',
-		default: '',
-		displayOptions: when(['create'], { type: ['invoice'] }),
-		description: 'Service or delivery date. Invoices only.',
-	},
-	{
-		displayName: 'Service Date Type',
-		name: 'serviceDateType',
+		displayName: 'Export Type',
+		name: 'exportType',
 		type: 'options',
-		default: 'service-date',
-		displayOptions: when(['create'], { type: ['invoice'] }),
-		options: [
-			{ name: 'Delivery Date', value: 'delivery-date' },
-			{ name: 'Service Date', value: 'service-date' },
-			{ name: 'Service Period', value: 'service-period' },
-		],
-		description: 'Label used for the service date on the invoice',
-	},
-	{
-		displayName: 'Service Date End',
-		name: 'serviceDateEnd',
-		type: 'dateTime',
-		default: '',
-		displayOptions: when(['create'], { type: ['invoice'], serviceDateType: ['service-period'] }),
-		description: 'End of the service period',
+		default: 'pdf',
+		required: true,
+		displayOptions: when(['create']),
+		options: exportTypes,
+		description: 'File that BillMore generates. PDF skips e-invoice checks.',
 	},
 	{
 		displayName: 'Client',
@@ -642,110 +769,47 @@ export const documentFields: INodeProperties[] = [
 	clientDetails('client', when(['create'], { clientMode: ['inline'] })),
 	linesField('lines', true, when(['create'])),
 	{
-		displayName: 'Due Date',
-		name: 'dueDate',
+		displayName: 'Service Date',
+		name: 'createServiceDateMode',
+		type: 'options',
+		default: 'none',
+		displayOptions: when(['create'], { type: ['invoice'] }),
+		options: [
+			{ name: 'No Service Date', value: 'none' },
+			{ name: 'Set Service Date', value: 'set' },
+		],
+		description: 'Service or delivery date of the invoice',
+	},
+	{
+		displayName: 'Service Date',
+		name: 'serviceDate',
 		type: 'dateTime',
 		default: '',
-		displayOptions: when(['create'], { type: ['invoice'] }),
-		description: 'Payment due date. Leave empty and BillMore uses the payment term.',
+		required: true,
+		displayOptions: when(['create'], { type: ['invoice'], createServiceDateMode: ['set'] }),
+		description: 'Service or delivery date',
 	},
 	{
-		displayName: 'Introduction',
-		name: 'introduction',
-		type: 'string',
-		typeOptions: { rows: 3 },
-		default: '',
-		displayOptions: when(['create', 'update']),
-		description: 'Text above the line items. Leave empty on update to keep the current text. To remove it, use Clear Fields.',
-	},
-	{
-		displayName: 'Notes',
-		name: 'notes',
-		type: 'string',
-		typeOptions: { rows: 3 },
-		default: '',
-		displayOptions: when(['create', 'update']),
-		description: 'Text below the line items. Leave empty on update to keep the current text. To remove it, use Clear Fields.',
-	},
-	{
-		displayName: 'Price Layout',
-		name: 'priceLayout',
+		displayName: 'Service Date Type',
+		name: 'serviceDateType',
 		type: 'options',
+		default: 'service-date',
+		required: true,
+		displayOptions: when(['create'], { type: ['invoice'], createServiceDateMode: ['set'] }),
+		options: serviceDateTypes,
+		description: 'Label used for the service date on the invoice',
+	},
+	{
+		displayName: 'Service Date End',
+		name: 'serviceDateEnd',
+		type: 'dateTime',
 		default: '',
-		displayOptions: when(['create', 'update']),
-		options: [
-			{ name: 'Company Default', value: '' },
-			{ name: 'Gross', value: 'gross' },
-			{ name: 'Net', value: 'net' },
-		],
-		description: 'How prices are shown. Company default keeps the company setting.',
-	},
-	{
-		displayName: 'VAT Regulation',
-		name: 'vatRegulation',
-		type: 'options',
-		default: '',
-		displayOptions: when(['create', 'update']),
-		options: [
-			{ name: 'Company Default', value: '' },
-			{ name: 'Intra-Community Supply', value: 'intra-community-supply' },
-			{ name: 'Reverse Charge', value: 'reverse-charge' },
-			{ name: 'Standard', value: 'standard' },
-		],
-		description: 'Tax rule for this document. Company default keeps the company setting.',
-	},
-	{
-		displayName: 'Discount Rate',
-		name: 'discountRate',
-		type: 'number',
-		default: 0,
-		typeOptions: { minValue: 0, maxValue: 100 },
-		displayOptions: when(['create', 'update']),
-		description: 'Percentage discount from 0 to 100. Zero keeps the current value on update. To remove it, use Clear Fields.',
-	},
-	{
-		displayName: 'Export Type',
-		name: 'exportType',
-		type: 'options',
-		default: 'pdf',
-		displayOptions: when(['create']),
-		options: [
-			{ name: 'Factur-X / ZUGFeRD', value: 'factur-x' },
-			{ name: 'PDF', value: 'pdf' },
-			{ name: 'XRechnung', value: 'xrechnung' },
-		],
-		description: 'File that BillMore generates. PDF skips e-invoice checks.',
-	},
-	{
-		displayName: 'Language',
-		name: 'language',
-		type: 'options',
-		default: '',
-		displayOptions: when(['create', 'update']),
-		options: [
-			{ name: 'Company Default', value: '' },
-			{ name: 'English', value: 'en' },
-			{ name: 'German', value: 'de' },
-		],
-		description: 'Language of the PDF labels. Company default keeps the company setting.',
-	},
-	{
-		displayName: 'Buyer Reference',
-		name: 'buyerReference',
-		type: 'string',
-		default: '',
-		placeholder: 'e.g. 04011000-12345-34',
-		displayOptions: when(['create', 'update']),
-		description: 'Buyer reference or Leitweg-ID for the e-invoice',
-	},
-	{
-		displayName: 'Order Reference',
-		name: 'orderReference',
-		type: 'string',
-		default: '',
-		placeholder: 'e.g. PO-2026-4711',
-		displayOptions: when(['create', 'update']),
-		description: 'Purchase order reference of the buyer',
+		displayOptions: when(['create'], {
+			type: ['invoice'],
+			createServiceDateMode: ['set'],
+			serviceDateType: ['service-period'],
+		}),
+		description: 'End of the service period',
 	},
 	{
 		displayName: 'Paid Status',
@@ -776,32 +840,33 @@ export const documentFields: INodeProperties[] = [
 		description: 'Note stored with the payment',
 	},
 	{
-		displayName: 'Finalize',
-		name: 'finalized',
-		type: 'boolean',
-		default: false,
-		displayOptions: when(['create', 'update']),
-		description: 'Whether to finalize the document so its content can no longer change',
-	},
-	{
-		displayName: 'Clear Fields',
-		name: 'clearFields',
-		type: 'multiOptions',
-		default: [],
-		displayOptions: when(['update']),
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: when(['create']),
 		options: [
-			{ name: 'Buyer Reference', value: 'buyerReference' },
-			{ name: 'Discount', value: 'discountRate' },
+			buyerReferenceField,
+			dateField(false),
+			discountRateField(false),
 			{
-				name: 'Due Date',
-				value: 'dueDate',
-				description: 'BillMore sets the due date from the payment term again',
+				displayName: 'Document Number',
+				name: 'number',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. RE-2026-0042',
+				description: 'Without it, BillMore assigns the next number',
 			},
-			{ name: 'Introduction', value: 'introduction' },
-			{ name: 'Notes', value: 'notes' },
-			{ name: 'Order Reference', value: 'orderReference' },
+			dueDateField(false),
+			finalizeField,
+			introductionField(false),
+			languageField(false),
+			notesField(false),
+			orderReferenceField,
+			priceLayoutField(false),
+			vatRegulationField(false),
 		],
-		description: 'Fields to empty on the document. A value entered above for the same field is ignored.',
 	},
 	{
 		displayName: 'Service Date',
@@ -830,12 +895,9 @@ export const documentFields: INodeProperties[] = [
 		name: 'updateServiceDateType',
 		type: 'options',
 		default: 'service-date',
+		required: true,
 		displayOptions: when(['update'], { serviceDateMode: ['set'] }),
-		options: [
-			{ name: 'Delivery Date', value: 'delivery-date' },
-			{ name: 'Service Date', value: 'service-date' },
-			{ name: 'Service Period', value: 'service-period' },
-		],
+		options: serviceDateTypes,
 		description: 'Label used for the service date on the invoice',
 	},
 	{
@@ -873,29 +935,6 @@ export const documentFields: INodeProperties[] = [
 		displayOptions: when(['update'], { updateClientMode: ['existing'] }),
 	},
 	clientDetails('updateClient', when(['update'], { updateClientMode: ['inline'] })),
-	linesField('updateLines', false, when(['update'])),
-	{
-		displayName: 'Due Date',
-		name: 'updateDueDate',
-		type: 'dateTime',
-		default: '',
-		displayOptions: when(['update']),
-		description: 'Payment due date. Invoices only. Leave empty to keep the current date, or use Clear Fields to apply the payment term again.',
-	},
-	{
-		displayName: 'Export Type',
-		name: 'updateExportType',
-		type: 'options',
-		default: '',
-		displayOptions: when(['update']),
-		options: [
-			{ name: 'Factur-X / ZUGFeRD', value: 'factur-x' },
-			{ name: 'Keep Current', value: '' },
-			{ name: 'PDF', value: 'pdf' },
-			{ name: 'XRechnung', value: 'xrechnung' },
-		],
-		description: 'File format. Keep current leaves the document as it is.',
-	},
 	{
 		displayName: 'Paid Status',
 		name: 'updatePaidMode',
@@ -993,6 +1032,56 @@ export const documentFields: INodeProperties[] = [
 		description: 'Note stored with the custom status',
 	},
 	{
+		displayName: 'Update Fields',
+		name: 'updateFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: when(['update']),
+		options: [
+			buyerReferenceField,
+			{
+				displayName: 'Clear Fields',
+				name: 'clearFields',
+				type: 'multiOptions',
+				default: [],
+				options: [
+					{ name: 'Buyer Reference', value: 'buyerReference' },
+					{ name: 'Discount', value: 'discountRate' },
+					{
+						name: 'Due Date',
+						value: 'dueDate',
+						description: 'BillMore sets the due date from the payment term again',
+					},
+					{ name: 'Introduction', value: 'introduction' },
+					{ name: 'Notes', value: 'notes' },
+					{ name: 'Order Reference', value: 'orderReference' },
+				],
+				description:
+					'Fields to empty on the document. A value set in Update Fields for the same field is ignored.',
+			},
+			dateField(true),
+			discountRateField(true),
+			dueDateField(true),
+			{
+				displayName: 'Export Type',
+				name: 'exportType',
+				type: 'options',
+				default: 'pdf',
+				options: exportTypes,
+				description: 'File that BillMore generates. PDF skips e-invoice checks.',
+			},
+			finalizeField,
+			introductionField(true),
+			languageField(true),
+			linesField('lines', false),
+			notesField(true),
+			orderReferenceField,
+			priceLayoutField(true),
+			vatRegulationField(true),
+		],
+	},
+	{
 		displayName: 'Recipient',
 		name: 'recipient',
 		type: 'string',
@@ -1026,28 +1115,39 @@ export const documentFields: INodeProperties[] = [
 		routing: { send: { type: 'body', property: 'message' } },
 	},
 	{
-		displayName: 'Send Copy',
-		name: 'sendCopy',
-		type: 'boolean',
-		default: false,
+		displayName: 'Options',
+		name: 'options',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
 		displayOptions: when(['send']),
-		description: 'Whether you also receive a copy of the email',
-		routing: { send: { type: 'body', property: 'sendCopy' } },
+		options: [
+			{
+				displayName: 'Send Copy',
+				name: 'sendCopy',
+				type: 'boolean',
+				default: false,
+				description: 'Whether you also receive a copy of the email',
+				routing: { send: { type: 'body', property: 'sendCopy' } },
+			},
+		],
 	},
 	{
-		displayName: 'Cancellation Reason',
-		name: 'cancellationReason',
-		type: 'string',
-		default: '',
+		displayName: 'Options',
+		name: 'options',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
 		displayOptions: when(['cancel']),
-		description: 'Optional reason stored on the cancelled invoice',
-		routing: {
-			send: {
-				type: 'body',
-				property: 'cancellationReason',
-				value: '={{ $value || undefined }}',
+		options: [
+			{
+				displayName: 'Cancellation Reason',
+				name: 'cancellationReason',
+				type: 'string',
+				default: '',
+				description: 'Reason stored on the cancelled invoice',
 			},
-		},
+		],
 	},
 	{
 		displayName: 'Simplify',
@@ -1073,34 +1173,28 @@ async function createPreSend(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
-	const lines = this.getNodeParameter('lines', {});
 	const clientMode = this.getNodeParameter('clientMode', 'none') as string;
-	const body = buildCreateDocumentBody({
-		type: this.getNodeParameter('type') as string,
-		date: this.getNodeParameter('date', '') as string,
-		number: this.getNodeParameter('number', '') as string,
-		serviceDate: this.getNodeParameter('serviceDate', '') as string,
-		serviceDateType: this.getNodeParameter('serviceDateType', '') as string,
-		serviceDateEnd: this.getNodeParameter('serviceDateEnd', '') as string,
-		clientMode,
-		clientId: this.getNodeParameter('clientId', ''),
-		client: this.getNodeParameter('client', {}) as CreateClient,
-		lines,
-		introduction: this.getNodeParameter('introduction', '') as string,
-		notes: this.getNodeParameter('notes', '') as string,
-		priceLayout: this.getNodeParameter('priceLayout', '') as string,
-		vatRegulation: this.getNodeParameter('vatRegulation', '') as string,
-		discountRate: this.getNodeParameter('discountRate', 0),
-		exportType: this.getNodeParameter('exportType', 'pdf') as string,
-		paidMode: this.getNodeParameter('paidMode', 'unpaid') as string,
-		paidDate: this.getNodeParameter('paidDate', '') as string,
-		paidNotes: this.getNodeParameter('paidNotes', '') as string,
-		finalized: this.getNodeParameter('finalized', false) as boolean,
-		language: this.getNodeParameter('language', '') as string,
-		dueDate: this.getNodeParameter('dueDate', '') as string,
-		buyerReference: this.getNodeParameter('buyerReference', '') as string,
-		orderReference: this.getNodeParameter('orderReference', '') as string,
-	});
+	const serviceDateMode = this.getNodeParameter('createServiceDateMode', 'none') as string;
+	const withServiceDate = serviceDateMode === 'set';
+	const input = createDocumentInput(
+		{
+			type: this.getNodeParameter('type') as string,
+			exportType: this.getNodeParameter('exportType', 'pdf') as string,
+			clientMode,
+			clientId: this.getNodeParameter('clientId', ''),
+			client: this.getNodeParameter('client', {}) as CreateClient,
+			lines: this.getNodeParameter('lines', {}),
+			serviceDateMode,
+			serviceDate: withServiceDate ? (this.getNodeParameter('serviceDate', '') as string) : '',
+			serviceDateType: withServiceDate ? (this.getNodeParameter('serviceDateType', '') as string) : '',
+			serviceDateEnd: withServiceDate ? (this.getNodeParameter('serviceDateEnd', '') as string) : '',
+			paidMode: this.getNodeParameter('paidMode', 'unpaid') as string,
+			paidDate: this.getNodeParameter('paidDate', '') as string,
+			paidNotes: this.getNodeParameter('paidNotes', '') as string,
+		},
+		asCollection(this.getNodeParameter('additionalFields', {})),
+	);
+	const body = buildCreateDocumentBody(input);
 	const builtLines = body.lines as Array<{ type?: string }>;
 	if (!builtLines.some((line) => line.type !== 'text')) {
 		throw new NodeOperationError(this.getNode(), 'Add at least one priced line');
@@ -1121,43 +1215,41 @@ async function updatePreSend(
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
 	const clientMode = this.getNodeParameter('updateClientMode', 'keep') as string;
-	const body = buildUpdateDocumentBody({
-		date: this.getNodeParameter('date', '') as string,
-		serviceDateMode: this.getNodeParameter('serviceDateMode', 'keep') as string,
-		serviceDate: this.getNodeParameter('updateServiceDate', '') as string,
-		serviceDateType: this.getNodeParameter('updateServiceDateType', '') as string,
-		serviceDateEnd: this.getNodeParameter('updateServiceDateEnd', '') as string,
-		clientMode,
-		clientId: this.getNodeParameter('updateClientId', ''),
-		client: this.getNodeParameter('updateClient', {}) as CreateClient,
-		lines: this.getNodeParameter('updateLines', {}),
-		introduction: this.getNodeParameter('introduction', '') as string,
-		notes: this.getNodeParameter('notes', '') as string,
-		language: this.getNodeParameter('language', '') as string,
-		priceLayout: this.getNodeParameter('priceLayout', '') as string,
-		vatRegulation: this.getNodeParameter('vatRegulation', '') as string,
-		discountRate: this.getNodeParameter('discountRate', 0),
-		exportType: this.getNodeParameter('updateExportType', '') as string,
-		paidMode: this.getNodeParameter('updatePaidMode', 'keep') as string,
-		paidDate: this.getNodeParameter('updatePaidDate', '') as string,
-		paidNotes: this.getNodeParameter('updatePaidNotes', '') as string,
-		sentMode: this.getNodeParameter('sentMode', 'keep') as string,
-		sentDate: this.getNodeParameter('sentDate', '') as string,
-		sentNotes: this.getNodeParameter('sentNotes', '') as string,
-		customStatusMode: this.getNodeParameter('customStatusMode', 'keep') as string,
-		customStatusName: this.getNodeParameter('customStatusName', '') as string,
-		customStatusDate: this.getNodeParameter('customStatusDate', '') as string,
-		customStatusNotes: this.getNodeParameter('customStatusNotes', '') as string,
-		finalized: this.getNodeParameter('finalized', false) as boolean,
-		dueDate: this.getNodeParameter('updateDueDate', '') as string,
-		buyerReference: this.getNodeParameter('buyerReference', '') as string,
-		orderReference: this.getNodeParameter('orderReference', '') as string,
-		clearFields: this.getNodeParameter('clearFields', []) as string[],
-	});
+	const input = updateDocumentInput(
+		{
+			serviceDateMode: this.getNodeParameter('serviceDateMode', 'keep') as string,
+			serviceDate: this.getNodeParameter('updateServiceDate', '') as string,
+			serviceDateType: this.getNodeParameter('updateServiceDateType', '') as string,
+			serviceDateEnd: this.getNodeParameter('updateServiceDateEnd', '') as string,
+			clientMode,
+			clientId: this.getNodeParameter('updateClientId', ''),
+			client: this.getNodeParameter('updateClient', {}) as CreateClient,
+			paidMode: this.getNodeParameter('updatePaidMode', 'keep') as string,
+			paidDate: this.getNodeParameter('updatePaidDate', '') as string,
+			paidNotes: this.getNodeParameter('updatePaidNotes', '') as string,
+			sentMode: this.getNodeParameter('sentMode', 'keep') as string,
+			sentDate: this.getNodeParameter('sentDate', '') as string,
+			sentNotes: this.getNodeParameter('sentNotes', '') as string,
+			customStatusMode: this.getNodeParameter('customStatusMode', 'keep') as string,
+			customStatusName: this.getNodeParameter('customStatusName', '') as string,
+			customStatusDate: this.getNodeParameter('customStatusDate', '') as string,
+			customStatusNotes: this.getNodeParameter('customStatusNotes', '') as string,
+		},
+		asCollection(this.getNodeParameter('updateFields', {})),
+	);
+	const body = buildUpdateDocumentBody(input);
 	if (clientMode === 'inline' && !(body.client as { name?: string } | undefined)?.name) {
 		throw new NodeOperationError(this.getNode(), 'Enter the client name');
 	}
 	requestOptions.body = body;
+	return requestOptions;
+}
+
+async function cancelPreSend(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	requestOptions.body = cancelDocumentBody(asCollection(this.getNodeParameter('options', {})));
 	return requestOptions;
 }
 

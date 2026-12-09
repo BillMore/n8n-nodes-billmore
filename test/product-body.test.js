@@ -1,7 +1,62 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { buildProductBody } = require('../dist/nodes/Billmore/resources/product/body.js');
+const {
+	buildProductBody,
+	createProductInput,
+	updateProductInput,
+} = require('../dist/nodes/Billmore/resources/product/body.js');
+
+test('create product sends every field from Additional Fields', () => {
+	const body = buildProductBody(
+		createProductInput(
+			{ title: 'Pen', priceMode: 'net', netPrice: 10, vatRate: 19 },
+			{ barcode: '4006381333931', title2: 'Blue ink', notes: 'Note', unit: 'pcs', somethingElse: 'ignored' },
+		),
+	);
+	assert.deepEqual(body, {
+		title: 'Pen',
+		netPrice: 10,
+		vatRate: 19,
+		barcode: '4006381333931',
+		title2: 'Blue ink',
+		notes: 'Note',
+		unit: 'pcs',
+	});
+});
+
+test('create product with empty Additional Fields sends only the title', () => {
+	assert.deepEqual(buildProductBody(createProductInput({ title: 'Pen', priceMode: '' }, {})), { title: 'Pen' });
+});
+
+test('update product sends every field from Update Fields, with Clear Fields', () => {
+	const body = buildProductBody(
+		updateProductInput(
+			{ priceMode: 'gross', grossPrice: 12 },
+			{
+				barcode: '4006381333931',
+				clearFields: ['unit'],
+				title2: 'Blue ink',
+				notes: 'Note',
+				title: 'Pen XL',
+				unit: 'Ignored',
+				somethingElse: 'ignored',
+			},
+		),
+	);
+	assert.deepEqual(body, {
+		title: 'Pen XL',
+		title2: 'Blue ink',
+		barcode: '4006381333931',
+		notes: 'Note',
+		unit: '',
+		grossPrice: 12,
+	});
+});
+
+test('update product with empty Update Fields sends nothing', () => {
+	assert.deepEqual(buildProductBody(updateProductInput({ priceMode: '' }, {})), {});
+});
 
 test('product net price is sent without the gross price', () => {
 	const body = buildProductBody({

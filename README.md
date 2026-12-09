@@ -48,17 +48,18 @@ A receipt upload must be a PDF or XML of **4 MB** or smaller.
 
 | Event | What it does |
 |---|---|
-| New Document | Optional filter for one document type, such as invoices |
+| New Document | Documents created since the last check. **Document Type** under **Options** limits it to one type, such as invoices. |
 | New Contact | Contacts created since the last check |
 
-The first real check only remembers the newest item, so existing records do not start the workflow. A manual test returns that newest item so you can map fields. Later checks send only newer items, oldest first. **Max Items** defaults to 10. The rest wait for the next check. After a large import, a check reads back up to 5,000 items, so it uses more requests until the backlog is sent.
+The first real check only remembers the newest item, so existing records do not start the workflow. A manual test returns that newest item so you can map fields. Later checks send only newer items, oldest first. **Max Items** under **Options** defaults to 10. The rest wait for the next check. After a large import, a check reads back up to 5,000 items, so it uses more requests until the backlog is sent.
 
 There is no booking trigger. The booking list is ordered by booking date, not by the time the booking was created.
 
 ## Usage
 
+- Optional fields are under **Additional Fields** on Create, **Update Fields** on Update, and **Options** on Send, Cancel, and the trigger.
 - Create and update send only the fields you fill in. A price is either net or gross. A document client is either an existing contact or details you type.
-- To empty a field on Update, use **Clear Fields**. On a document it removes the introduction, notes, discount, buyer reference, or order reference, or sets the due date from the payment term again. Contacts, products, and bookings have the same option for their optional fields. The name, the contact type, the product title, and the price stay.
+- To empty a field on Update, use **Clear Fields** in **Update Fields**. On a document it removes the introduction, notes, discount, buyer reference, or order reference, or sets the due date from the payment term again. Contacts, products, and bookings have the same option for their optional fields. The name, the contact type, the product title, and the price stay.
 - Delete returns `{ "deleted": true }`.
 - Downloads put the file on the binary property `data`, with the file name from the response. Add your storage or email node after the download and use that property.
 - **Simplify** on Get and Get Many keeps the most useful fields for documents, contacts, and bookings.

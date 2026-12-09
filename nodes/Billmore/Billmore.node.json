@@ -1,5 +1,5 @@
 {
-	"node": "n8n-nodes-billmore",
+	"node": "n8n-nodes-billmore.billmore",
 	"nodeVersion": "1.0",
 	"codexVersion": "1.0",
 	"categories": ["Finance & Accounting"],

@@ -1,7 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { buildCreateDocumentBody, buildUpdateDocumentBody } = require('../dist/nodes/Billmore/resources/document/body.js');
+const {
+	buildCreateDocumentBody,
+	buildUpdateDocumentBody,
+	cancelDocumentBody,
+	createDocumentInput,
+	updateDocumentInput,
+} = require('../dist/nodes/Billmore/resources/document/body.js');
 
 test('create document sends an existing contact id and not the typed client', () => {
 	const body = buildCreateDocumentBody({
@@ -131,6 +137,151 @@ test('update document clears the chosen fields and ignores their values', () => 
 		buyerReference: null,
 		orderReference: null,
 	});
+});
+
+const workLine = {
+	line: [{ lineType: 'item', title: 'Work', quantity: 1, vatRate: 19, priceMode: 'net', netPrice: 100 }],
+};
+
+const createForm = {
+	type: 'invoice',
+	exportType: 'xrechnung',
+	clientMode: 'existing',
+	clientId: { mode: 'list', value: 'contact1' },
+	client: {},
+	lines: workLine,
+	serviceDateMode: 'set',
+	serviceDate: '2026-10-01T00:00:00.000Z',
+	serviceDateType: 'service-period',
+	serviceDateEnd: '2026-10-26T00:00:00.000Z',
+	paidMode: 'unpaid',
+	paidDate: '',
+	paidNotes: '',
+};
+
+const keepAll = {
+	serviceDateMode: 'keep',
+	clientMode: 'keep',
+	paidMode: 'keep',
+	sentMode: 'keep',
+	customStatusMode: 'keep',
+};
+
+test('create document sends every field from Additional Fields', () => {
+	const body = buildCreateDocumentBody(
+		createDocumentInput(createForm, {
+			buyerReference: '04011000-12345-34',
+			date: '2026-10-26T00:00:00.000Z',
+			discountRate: 5,
+			number: 'RE-2026-0042',
+			dueDate: '2026-11-09T00:00:00.000Z',
+			finalized: true,
+			introduction: 'Hello',
+			language: 'en',
+			notes: 'Thanks',
+			orderReference: 'PO-4711',
+			priceLayout: 'gross',
+			vatRegulation: 'reverse-charge',
+			somethingElse: 'ignored',
+		}),
+	);
+	assert.deepEqual(body, {
+		type: 'invoice',
+		lines: [{ title: 'Work', quantity: 1, vatRate: 19, netPrice: 100 }],
+		exportType: 'xrechnung',
+		number: 'RE-2026-0042',
+		date: '2026-10-26',
+		introduction: 'Hello',
+		notes: 'Thanks',
+		language: 'en',
+		priceLayout: 'gross',
+		vatRegulation: 'reverse-charge',
+		buyerReference: '04011000-12345-34',
+		orderReference: 'PO-4711',
+		discountRate: 5,
+		serviceDate: '2026-10-01',
+		serviceDateType: 'service-period',
+		serviceDateEnd: '2026-10-26',
+		dueDate: '2026-11-09',
+		clientId: 'contact1',
+		finalized: true,
+	});
+});
+
+test('create document with empty Additional Fields sends nothing extra, and no service date unless it is set', () => {
+	const body = buildCreateDocumentBody(
+		createDocumentInput({ ...createForm, clientMode: 'none', serviceDateMode: 'none' }, {}),
+	);
+	assert.deepEqual(body, {
+		type: 'invoice',
+		lines: [{ title: 'Work', quantity: 1, vatRate: 19, netPrice: 100 }],
+		exportType: 'xrechnung',
+	});
+});
+
+test('update document sends every field from Update Fields, with Lines and Clear Fields', () => {
+	const body = buildUpdateDocumentBody(
+		updateDocumentInput(
+			{ ...keepAll, sentMode: 'sent', sentDate: '2026-10-27T00:00:00.000Z' },
+			{
+				buyerReference: '04011000-12345-34',
+				clearFields: ['notes'],
+				date: '2026-10-26T00:00:00.000Z',
+				discountRate: 7,
+				dueDate: '2026-11-09T00:00:00.000Z',
+				exportType: 'factur-x',
+				finalized: true,
+				introduction: 'Hello',
+				language: 'de',
+				lines: { line: [{ lineType: 'text', title: 'Thank you' }] },
+				notes: 'Ignored',
+				orderReference: 'PO-4711',
+				priceLayout: 'net',
+				vatRegulation: 'standard',
+				somethingElse: 'ignored',
+			},
+		),
+	);
+	assert.deepEqual(body, {
+		buyerReference: '04011000-12345-34',
+		date: '2026-10-26',
+		discountRate: 7,
+		dueDate: '2026-11-09',
+		exportType: 'factur-x',
+		finalized: true,
+		introduction: 'Hello',
+		language: 'de',
+		lines: [{ type: 'text', title: 'Thank you' }],
+		notes: '',
+		orderReference: 'PO-4711',
+		priceLayout: 'net',
+		vatRegulation: 'standard',
+		sent: true,
+		sentDate: '2026-10-27',
+	});
+});
+
+test('update document with empty Update Fields sends nothing', () => {
+	assert.deepEqual(buildUpdateDocumentBody(updateDocumentInput(keepAll, {})), {});
+});
+
+test('Finalize reads true and the text "true" from an expression, and nothing else', () => {
+	const finalized = (value) =>
+		buildUpdateDocumentBody(updateDocumentInput(keepAll, { finalized: value })).finalized;
+	assert.equal(finalized(true), true);
+	assert.equal(finalized('true'), true);
+	assert.equal(finalized(' True '), true);
+	for (const value of [false, 'false', '', 'yes', 1, null, undefined]) {
+		assert.equal(finalized(value), undefined, `finalized for ${JSON.stringify(value)}`);
+	}
+});
+
+test('cancel sends the reason only when it has text', () => {
+	assert.deepEqual(cancelDocumentBody({ cancellationReason: '  Wrong amount  ' }), {
+		cancellationReason: 'Wrong amount',
+	});
+	assert.deepEqual(cancelDocumentBody({ cancellationReason: '   ' }), {});
+	assert.deepEqual(cancelDocumentBody({}), {});
 });
 
 test('update document leaves a kept field out of the body', () => {

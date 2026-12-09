@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- Optional fields moved into **Additional Fields** on Create, **Update Fields** on Update, and **Options** on Send, Cancel, and the trigger. The n8n review asked for this layout. **Clear Fields** is now in Update Fields, and **Document Type** and **Max Items** on the trigger are under Options.
+- Workflows saved with 1.0.x need their optional fields set again, because those fields have new places and names.
+- The notice about Poll Times was removed from the trigger. The advice to poll every 15 minutes is in the trigger description and the README.
+- The codex files now name the nodes `n8n-nodes-billmore.billmore` and `n8n-nodes-billmore.billmoreTrigger`.
+
 ## 1.0.1
 
 - **Get** returned a list of records instead of the chosen one on n8n versions before 2.39. The record id was added to the URL with an expression function those versions do not have, so the request went to the list. Update, Delete, Send, Cancel, and the receipt operations failed there for the same reason. This affected documents, contacts, products, and accounting entries.

@@ -89,6 +89,22 @@ export function pickNewItems<T extends Stamped>(
 	};
 }
 
+export interface TriggerSettings {
+	/** Empty means any document type. */
+	documentType: string;
+	maxItems: number;
+}
+
+/** Reads the trigger's Options collection. Document Type counts only for the document event. */
+export function triggerSettings(event: string, options: Record<string, unknown>): TriggerSettings {
+	const documentType =
+		event === 'document' && typeof options.documentType === 'string' ? options.documentType : '';
+	const raw = options.maxItems;
+	const maxItems =
+		typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw) : Number.NaN;
+	return { documentType, maxItems: clampLimit(maxItems) };
+}
+
 /** True when this item was created after the cursor, or at the same time with a new id. */
 export function isAfterCursor(item: Stamped, cursor: TriggerCursor): boolean {
 	const row = toRow(item);

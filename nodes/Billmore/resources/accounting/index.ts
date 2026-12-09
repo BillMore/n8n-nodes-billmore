@@ -7,11 +7,18 @@ import {
 } from 'n8n-workflow';
 
 import { billmoreStatusError, downloadBillmoreFile, messageFromBody } from '../../shared/binary';
+import { asCollection } from '../../shared/collection';
 import { BASE_URL, RECEIPT_MAX_BYTES } from '../../shared/constants';
 import { listBillmore } from '../../shared/list';
 import { idLocator, recordPath, recordUrl, type RecordPath } from '../../shared/locators';
 import { accountingKeys } from '../../shared/simplify';
-import { buildAccountingBody, positionsFrom, type AccountingInput } from './body';
+import {
+	buildAccountingBody,
+	createAccountingInput,
+	positionsFrom,
+	updateAccountingInput,
+	type AccountingInput,
+} from './body';
 
 const accountingResource = { resource: ['accounting'] };
 
@@ -40,6 +47,11 @@ const bookingTypes = [
 const amountSources = [
 	{ name: 'Bank', value: 'bank' },
 	{ name: 'Estimate', value: 'estimate' },
+];
+
+const priceLayouts = [
+	{ name: 'Gross', value: 'gross' },
+	{ name: 'Net', value: 'net' },
 ];
 
 export const accountingOperations: INodeProperties = {
@@ -249,27 +261,25 @@ export const accountingFields: INodeProperties[] = [
 		description: 'Booking date',
 	},
 	{
-		displayName: 'Date',
-		name: 'updateBookingDate',
-		type: 'dateTime',
-		default: '',
-		displayOptions: when(['update']),
-		description: 'New booking date. Leave empty to keep the current date.',
+		displayName: 'Price Layout',
+		name: 'bookingPriceLayout',
+		type: 'options',
+		default: 'gross',
+		required: true,
+		options: priceLayouts,
+		displayOptions: when(['create']),
+		description: 'Whether the position amounts are gross or net',
 	},
 	{
-		displayName: 'Document Number',
-		name: 'bookingDocumentNumber',
-		type: 'string',
-		default: '',
-		placeholder: 'e.g. RE-2026-0042',
-		displayOptions: when(['create', 'update']),
-		description: 'Receipt or invoice number. Leave empty on update to keep the current number. To remove it, use Clear Fields.',
+		...positionsField('positions', 'At least one line. Each line needs a reference and an amount.', when(['create'])),
+		required: true,
 	},
 	{
 		displayName: 'Payment',
 		name: 'paymentStatus',
 		type: 'options',
 		default: 'unpaid',
+		required: true,
 		options: [
 			{ name: 'Not Paid', value: 'unpaid' },
 			{ name: 'Paid', value: 'paid' },
@@ -296,74 +306,6 @@ export const accountingFields: INodeProperties[] = [
 		'updateBookingPaidDate',
 		'Leave empty to use the booking date',
 		when(['update'], { updatePaymentStatus: ['paid'] }),
-	),
-	dateField(
-		'Due Date',
-		'bookingDueDate',
-		'Due date of the invoice. Leave empty to skip it. On update, use Clear Fields to remove it.',
-		when(['create', 'update']),
-	),
-	dateField(
-		'Service Date',
-		'bookingServiceDate',
-		'Service date. For a period, use the last day. Leave empty to skip it. On update, use Clear Fields to remove it.',
-		when(['create', 'update']),
-	),
-	{
-		...idLocator({
-			name: 'bookingClientId',
-			displayName: 'Contact',
-			description: 'Contact linked to this booking. Leave empty to skip it. On update, use Clear Fields to unlink it.',
-			searchListMethod: 'searchContacts',
-			required: false,
-		}),
-		displayOptions: when(['create', 'update']),
-	},
-	{
-		displayName: 'Clear Fields',
-		name: 'clearFields',
-		type: 'multiOptions',
-		default: [],
-		displayOptions: when(['update']),
-		options: [
-			{ name: 'Contact', value: 'clientId' },
-			{ name: 'Document Number', value: 'documentNumber' },
-			{ name: 'Due Date', value: 'dueDate' },
-			{ name: 'Service Date', value: 'serviceDate' },
-		],
-		description:
-			'Fields to empty on the booking. A value entered above for the same field is ignored. Mark as not paid clears the paid date, and Remove Foreign Currency clears the currency block.',
-	},
-	{
-		displayName: 'Price Layout',
-		name: 'bookingPriceLayout',
-		type: 'options',
-		default: 'gross',
-		options: [
-			{ name: 'Gross', value: 'gross' },
-			{ name: 'Net', value: 'net' },
-		],
-		displayOptions: when(['create']),
-		description: 'Whether the position amounts are gross or net',
-	},
-	{
-		displayName: 'Price Layout',
-		name: 'updateBookingPriceLayout',
-		type: 'options',
-		default: '',
-		options: [
-			{ name: 'Gross', value: 'gross' },
-			{ name: 'Keep Current', value: '' },
-			{ name: 'Net', value: 'net' },
-		],
-		displayOptions: when(['update']),
-		description: 'Leave this on keep current to leave the stored price layout unchanged',
-	},
-	positionsField('positions', 'At least one line. Each line needs a reference and an amount.', when(['create'])),
-	positionsField(
-		'updatePositions',
-		'If you add lines, they replace every line stored on the booking. Leave this empty to keep the current lines.',
-		when(['update']),
 	),
 	{
 		displayName: 'Currency',
@@ -393,10 +335,67 @@ export const accountingFields: INodeProperties[] = [
 	...foreignFields(false),
 	...foreignFields(true),
 	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: when(['create']),
+		options: [
+			contactField('Contact linked to this booking'),
+			documentNumberField(false),
+			dateField('Due Date', 'dueDate', 'Due date of the invoice'),
+			dateField('Service Date', 'serviceDate', 'Service date. For a period, use the last day.'),
+		],
+	},
+	{
+		displayName: 'Update Fields',
+		name: 'updateFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: when(['update']),
+		options: [
+			{
+				displayName: 'Clear Fields',
+				name: 'clearFields',
+				type: 'multiOptions',
+				default: [],
+				options: [
+					{ name: 'Contact', value: 'clientId' },
+					{ name: 'Document Number', value: 'documentNumber' },
+					{ name: 'Due Date', value: 'dueDate' },
+					{ name: 'Service Date', value: 'serviceDate' },
+				],
+				description:
+					'Fields to empty on the booking. A value set in Update Fields for the same field is ignored. Mark as not paid clears the paid date, and Remove Foreign Currency clears the currency block.',
+			},
+			contactField('Contact linked to this booking. To unlink it, use Clear Fields.'),
+			dateField('Date', 'date', 'New booking date'),
+			documentNumberField(true),
+			dateField('Due Date', 'dueDate', 'Due date of the invoice. To remove it, use Clear Fields.'),
+			positionsField('positions', 'These lines replace every line stored on the booking'),
+			{
+				displayName: 'Price Layout',
+				name: 'priceLayout',
+				type: 'options',
+				default: 'gross',
+				options: priceLayouts,
+				description: 'Whether the position amounts are gross or net',
+			},
+			dateField(
+				'Service Date',
+				'serviceDate',
+				'Service date. For a period, use the last day. To remove it, use Clear Fields.',
+			),
+		],
+	},
+	{
 		displayName: 'File Type',
 		name: 'receiptMimeType',
 		type: 'options',
 		default: 'application/pdf',
+		required: true,
 		options: [
 			{ name: 'PDF', value: 'application/pdf' },
 			{ name: 'XML', value: 'application/xml' },
@@ -420,22 +419,52 @@ function dateField(
 	displayName: string,
 	name: string,
 	description: string,
-	displayOptions: INodeProperties['displayOptions'],
+	displayOptions?: INodeProperties['displayOptions'],
 ): INodeProperties {
 	return {
 		displayName,
 		name,
 		type: 'dateTime',
 		default: '',
-		displayOptions,
+		...(displayOptions ? { displayOptions } : {}),
 		description,
+	};
+}
+
+function contactField(description: string): INodeProperties {
+	return {
+		displayName: 'Contact',
+		name: 'clientId',
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		description,
+		modes: idLocator({
+			name: 'clientId',
+			displayName: 'Contact',
+			description,
+			searchListMethod: 'searchContacts',
+			required: false,
+		}).modes,
+	};
+}
+
+function documentNumberField(update: boolean): INodeProperties {
+	return {
+		displayName: 'Document Number',
+		name: 'documentNumber',
+		type: 'string',
+		default: '',
+		placeholder: 'e.g. RE-2026-0042',
+		description: update
+			? 'Receipt or invoice number. To remove it, use Clear Fields.'
+			: 'Receipt or invoice number',
 	};
 }
 
 function positionsField(
 	name: string,
 	description: string,
-	displayOptions: INodeProperties['displayOptions'],
+	displayOptions?: INodeProperties['displayOptions'],
 ): INodeProperties {
 	return {
 		displayName: 'Positions',
@@ -444,7 +473,7 @@ function positionsField(
 		typeOptions: { multipleValues: true },
 		placeholder: 'Add Position',
 		default: {},
-		displayOptions,
+		...(displayOptions ? { displayOptions } : {}),
 		description,
 		options: [
 			{
@@ -521,6 +550,7 @@ function foreignFields(update: boolean): INodeProperties[] {
 			name: source,
 			type: 'options',
 			default: 'estimate',
+			required: true,
 			options: amountSources,
 			displayOptions,
 			description: 'Estimate multiplies the document amount by the rate. Bank uses the amount the bank debited.',
@@ -593,23 +623,22 @@ async function createPreSend(
 ): Promise<IHttpRequestOptions> {
 	const paymentStatus = this.getNodeParameter('paymentStatus', 'unpaid') as string;
 	const currencyMode = this.getNodeParameter('currencyMode', '') as string;
-	const positions = positionsFrom(this.getNodeParameter('positions', {}));
-	assertPositions(this, positions, true);
+	const input = createAccountingInput(
+		{
+			type: this.getNodeParameter('bookingType') as string,
+			date: this.getNodeParameter('bookingDate', '') as string,
+			paymentStatus,
+			paidDate: paymentStatus === 'paid' ? (this.getNodeParameter('bookingPaidDate', '') as string) : '',
+			priceLayout: this.getNodeParameter('bookingPriceLayout', 'gross') as string,
+			positions: this.getNodeParameter('positions', {}),
+			currencyMode,
+			...(currencyMode === 'foreign' ? foreignInput(this, false) : {}),
+		},
+		asCollection(this.getNodeParameter('additionalFields', {})),
+	);
+	assertPositions(this, positionsFrom(input.positions), true);
 	if (currencyMode === 'foreign') assertForeign(this, false);
-	const body = buildAccountingBody({
-		type: this.getNodeParameter('bookingType') as string,
-		date: this.getNodeParameter('bookingDate', '') as string,
-		documentNumber: this.getNodeParameter('bookingDocumentNumber', '') as string,
-		paymentStatus,
-		paidDate: paymentStatus === 'paid' ? (this.getNodeParameter('bookingPaidDate', '') as string) : '',
-		dueDate: this.getNodeParameter('bookingDueDate', '') as string,
-		serviceDate: this.getNodeParameter('bookingServiceDate', '') as string,
-		clientId: this.getNodeParameter('bookingClientId', ''),
-		priceLayout: this.getNodeParameter('bookingPriceLayout', 'gross') as string,
-		positions: this.getNodeParameter('positions', {}),
-		currencyMode,
-		...(currencyMode === 'foreign' ? foreignInput(this, false) : {}),
-	});
+	const body = buildAccountingBody(input);
 	if (!body.date) {
 		throw new NodeOperationError(this.getNode(), 'Enter the booking date');
 	}
@@ -626,25 +655,20 @@ async function updatePreSend(
 ): Promise<IHttpRequestOptions> {
 	const paymentStatus = this.getNodeParameter('updatePaymentStatus', '') as string;
 	const currencyMode = this.getNodeParameter('updateCurrencyMode', '') as string;
-	const positions = positionsFrom(this.getNodeParameter('updatePositions', {}));
-	assertPositions(this, positions, false);
+	const input = updateAccountingInput(
+		{
+			paymentStatus,
+			paidDate:
+				paymentStatus === 'paid' ? (this.getNodeParameter('updateBookingPaidDate', '') as string) : '',
+			clearPaidDate: paymentStatus === 'unpaid',
+			currencyMode,
+			...(currencyMode === 'foreign' ? foreignInput(this, true) : {}),
+		},
+		asCollection(this.getNodeParameter('updateFields', {})),
+	);
+	assertPositions(this, positionsFrom(input.positions), false);
 	if (currencyMode === 'foreign') assertForeign(this, true);
-	const body = buildAccountingBody({
-		date: this.getNodeParameter('updateBookingDate', '') as string,
-		documentNumber: this.getNodeParameter('bookingDocumentNumber', '') as string,
-		paymentStatus,
-		paidDate:
-			paymentStatus === 'paid' ? (this.getNodeParameter('updateBookingPaidDate', '') as string) : '',
-		clearPaidDate: paymentStatus === 'unpaid',
-		dueDate: this.getNodeParameter('bookingDueDate', '') as string,
-		serviceDate: this.getNodeParameter('bookingServiceDate', '') as string,
-		clientId: this.getNodeParameter('bookingClientId', ''),
-		priceLayout: this.getNodeParameter('updateBookingPriceLayout', '') as string,
-		positions: this.getNodeParameter('updatePositions', {}),
-		currencyMode,
-		...(currencyMode === 'foreign' ? foreignInput(this, true) : {}),
-		clearFields: this.getNodeParameter('clearFields', []) as string[],
-	});
+	const body = buildAccountingBody(input);
 	if (currencyMode === 'foreign' && !body.foreignCurrency) {
 		throw new NodeOperationError(this.getNode(), 'Enter the foreign currency amount, code, and source');
 	}
