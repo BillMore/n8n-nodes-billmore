@@ -58,6 +58,7 @@ There is no booking trigger. The booking list is ordered by booking date, not by
 ## Usage
 
 - Optional fields are under **Additional Fields** on Create, **Update Fields** on Update, and **Options** on Send, Cancel, and the trigger.
+- A new document gets today's date. To use another day, choose **Set Date** under **Document Date**.
 - Create and update send only the fields you fill in. A price is either net or gross. A document client is either an existing contact or details you type.
 - To empty a field on Update, use **Clear Fields** in **Update Fields**. On a document it removes the introduction, notes, discount, buyer reference, or order reference, or sets the due date from the payment term again. Contacts, products, and bookings have the same option for their optional fields. The name, the contact type, the product title, and the price stay.
 - Delete returns `{ "deleted": true }`.

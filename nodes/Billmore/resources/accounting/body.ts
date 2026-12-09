@@ -5,6 +5,7 @@
  * Position amounts stay in the company currency.
  */
 
+import { calendarDate } from '../../shared/calendar-date';
 import { collectionList, collectionText, type CollectionValues } from '../../shared/collection';
 
 export interface AccountingBody {
@@ -174,12 +175,6 @@ function collectionRows(value: unknown, key: string): Array<Record<string, unkno
 
 function assignText(body: AccountingBody, key: string, value: string | undefined): void {
 	if (typeof value === 'string' && value.trim()) body[key] = value.trim();
-}
-
-function calendarDate(value: unknown): string | undefined {
-	if (typeof value !== 'string' || value.length < 10) return undefined;
-	const day = value.slice(0, 10);
-	return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
 }
 
 function locatorId(value: unknown): string | undefined {

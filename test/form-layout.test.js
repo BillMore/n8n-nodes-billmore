@@ -37,6 +37,7 @@ const CHECKED_OPERATIONS = ['create', 'update', 'send', 'cancel'];
 // A new optional field belongs in Additional Fields, Update Fields, or Options, not on this list.
 const TOP_LEVEL_OPTIONAL = [
 	'document:clientMode',
+	'document:dateMode',
 	'document:createServiceDateMode',
 	'document:serviceDateEnd',
 	'document:paidMode',

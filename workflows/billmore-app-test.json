@@ -331,6 +331,11 @@
         "resource": "document",
         "operation": "create",
         "type": "invoice",
+        "dateMode": "set",
+        "documentDate": "2026-10-26T00:00:00.000Z",
+        "createServiceDateMode": "set",
+        "serviceDate": "2026-10-26T00:00:00.000Z",
+        "serviceDateType": "service-date",
         "exportType": "factur-x",
         "clientMode": "inline",
         "client": {
@@ -352,12 +357,8 @@
             }
           ]
         },
-        "createServiceDateMode": "set",
-        "serviceDate": "2026-10-26T00:00:00.000Z",
-        "serviceDateType": "service-date",
         "paidMode": "unpaid",
         "additionalFields": {
-          "date": "2026-10-26T00:00:00.000Z",
           "language": "de",
           "priceLayout": "net",
           "vatRegulation": "reverse-charge"
@@ -507,6 +508,11 @@
         "resource": "document",
         "operation": "create",
         "type": "invoice",
+        "dateMode": "set",
+        "documentDate": "2026-10-26T00:00:00.000Z",
+        "createServiceDateMode": "set",
+        "serviceDate": "2026-10-26T00:00:00.000Z",
+        "serviceDateType": "service-date",
         "exportType": "pdf",
         "clientMode": "existing",
         "clientId": {
@@ -526,14 +532,10 @@
             }
           ]
         },
-        "createServiceDateMode": "set",
-        "serviceDate": "2026-10-26T00:00:00.000Z",
-        "serviceDateType": "service-date",
         "paidMode": "paid",
         "paidDate": "2026-10-26T00:00:00.000Z",
         "paidNotes": "PayPal",
         "additionalFields": {
-          "date": "2026-10-26T00:00:00.000Z",
           "language": "de"
         }
       },
@@ -663,6 +665,11 @@
         "resource": "document",
         "operation": "create",
         "type": "invoice",
+        "dateMode": "set",
+        "documentDate": "2026-10-26T00:00:00.000Z",
+        "createServiceDateMode": "set",
+        "serviceDate": "2026-10-26T00:00:00.000Z",
+        "serviceDateType": "service-date",
         "exportType": "xrechnung",
         "clientMode": "inline",
         "client": {
@@ -690,12 +697,8 @@
             }
           ]
         },
-        "createServiceDateMode": "set",
-        "serviceDate": "2026-10-26T00:00:00.000Z",
-        "serviceDateType": "service-date",
         "paidMode": "unpaid",
         "additionalFields": {
-          "date": "2026-10-26T00:00:00.000Z",
           "introduction": "HI und Danke",
           "language": "de",
           "notes": "LG"

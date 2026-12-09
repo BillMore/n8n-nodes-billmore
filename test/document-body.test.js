@@ -150,6 +150,8 @@ const createForm = {
 	clientId: { mode: 'list', value: 'contact1' },
 	client: {},
 	lines: workLine,
+	dateMode: 'set',
+	date: '2026-10-26T00:00:00.000Z',
 	serviceDateMode: 'set',
 	serviceDate: '2026-10-01T00:00:00.000Z',
 	serviceDateType: 'service-period',
@@ -167,11 +169,10 @@ const keepAll = {
 	customStatusMode: 'keep',
 };
 
-test('create document sends every field from Additional Fields', () => {
+test('create document sends the set date and every field from Additional Fields', () => {
 	const body = buildCreateDocumentBody(
 		createDocumentInput(createForm, {
 			buyerReference: '04011000-12345-34',
-			date: '2026-10-26T00:00:00.000Z',
 			discountRate: 5,
 			number: 'RE-2026-0042',
 			dueDate: '2026-11-09T00:00:00.000Z',
@@ -208,9 +209,12 @@ test('create document sends every field from Additional Fields', () => {
 	});
 });
 
-test('create document with empty Additional Fields sends nothing extra, and no service date unless it is set', () => {
+test('create document with empty Additional Fields sends nothing extra, and no date or service date unless it is set', () => {
 	const body = buildCreateDocumentBody(
-		createDocumentInput({ ...createForm, clientMode: 'none', serviceDateMode: 'none' }, {}),
+		createDocumentInput(
+			{ ...createForm, clientMode: 'none', dateMode: 'today', serviceDateMode: 'none' },
+			{ date: '2026-01-01T00:00:00.000Z' },
+		),
 	);
 	assert.deepEqual(body, {
 		type: 'invoice',

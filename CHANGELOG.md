@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+
+- Document Create has a **Document Date** picker: **Today**, or **Set Date** with a date field. The date is no longer in Additional Fields on Create. On Update it stays in Update Fields.
+- On Document Create, Document Date and Service Date now come right after Document Type.
+- A date field outside a collection ignored an expression that returns a date object, such as `{{ $now }}` or `{{ $today.minus({ days: 1 }) }}`. The service date, paid date, sent date, and custom status date were left out of the request, and a booking date was reported as missing. These expressions now work. `{{ $now.toISO() }}` and typed dates always worked.
+- **Set Date** with a date that cannot be read now stops with an error instead of creating the document with today's date.
+
 ## 1.1.0
 
 - Optional fields moved into **Additional Fields** on Create, **Update Fields** on Update, and **Options** on Send, Cancel, and the trigger. The n8n review asked for this layout. **Clear Fields** is now in Update Fields, and **Document Type** and **Max Items** on the trigger are under Options.

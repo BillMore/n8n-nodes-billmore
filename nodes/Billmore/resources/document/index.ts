@@ -7,6 +7,7 @@ import {
 } from 'n8n-workflow';
 
 import { downloadBillmoreFile } from '../../shared/binary';
+import { calendarDate } from '../../shared/calendar-date';
 import { asCollection } from '../../shared/collection';
 import { BASE_URL } from '../../shared/constants';
 import { countryOptions } from '../../shared/countries';
@@ -80,15 +81,13 @@ const finalizeField: INodeProperties = {
 	description: 'Whether to finalize the document so its content can no longer change',
 };
 
-function dateField(update: boolean): INodeProperties {
-	return {
-		displayName: 'Date',
-		name: 'date',
-		type: 'dateTime',
-		default: '',
-		description: update ? 'New document date' : 'Document date. Without it, BillMore uses today.',
-	};
-}
+const dateField: INodeProperties = {
+	displayName: 'Date',
+	name: 'date',
+	type: 'dateTime',
+	default: '',
+	description: 'New document date',
+};
 
 function discountRateField(update: boolean): INodeProperties {
 	return {
@@ -735,39 +734,26 @@ export const documentFields: INodeProperties[] = [
 		description: 'Kind of document to create',
 	},
 	{
-		displayName: 'Export Type',
-		name: 'exportType',
+		displayName: 'Document Date',
+		name: 'dateMode',
 		type: 'options',
-		default: 'pdf',
-		required: true,
-		displayOptions: when(['create']),
-		options: exportTypes,
-		description: 'File that BillMore generates. PDF skips e-invoice checks.',
-	},
-	{
-		displayName: 'Client',
-		name: 'clientMode',
-		type: 'options',
-		default: 'none',
+		default: 'today',
 		displayOptions: when(['create']),
 		options: [
-			{ name: 'Enter Client Details', value: 'inline' },
-			{ name: 'Existing Contact', value: 'existing' },
-			{ name: 'No Client', value: 'none' },
+			{ name: 'Today', value: 'today' },
+			{ name: 'Set Date', value: 'set' },
 		],
-		description: 'Where the client on the document comes from',
+		description: 'Date printed on the document. Today is the day the document is created.',
 	},
 	{
-		...idLocator({
-			name: 'clientId',
-			displayName: 'Contact',
-			description: 'Contact copied onto the document',
-			searchListMethod: 'searchContacts',
-		}),
-		displayOptions: when(['create'], { clientMode: ['existing'] }),
+		displayName: 'Date',
+		name: 'documentDate',
+		type: 'dateTime',
+		default: '',
+		required: true,
+		displayOptions: when(['create'], { dateMode: ['set'] }),
+		description: 'Document date',
 	},
-	clientDetails('client', when(['create'], { clientMode: ['inline'] })),
-	linesField('lines', true, when(['create'])),
 	{
 		displayName: 'Service Date',
 		name: 'createServiceDateMode',
@@ -812,6 +798,40 @@ export const documentFields: INodeProperties[] = [
 		description: 'End of the service period',
 	},
 	{
+		displayName: 'Export Type',
+		name: 'exportType',
+		type: 'options',
+		default: 'pdf',
+		required: true,
+		displayOptions: when(['create']),
+		options: exportTypes,
+		description: 'File that BillMore generates. PDF skips e-invoice checks.',
+	},
+	{
+		displayName: 'Client',
+		name: 'clientMode',
+		type: 'options',
+		default: 'none',
+		displayOptions: when(['create']),
+		options: [
+			{ name: 'Enter Client Details', value: 'inline' },
+			{ name: 'Existing Contact', value: 'existing' },
+			{ name: 'No Client', value: 'none' },
+		],
+		description: 'Where the client on the document comes from',
+	},
+	{
+		...idLocator({
+			name: 'clientId',
+			displayName: 'Contact',
+			description: 'Contact copied onto the document',
+			searchListMethod: 'searchContacts',
+		}),
+		displayOptions: when(['create'], { clientMode: ['existing'] }),
+	},
+	clientDetails('client', when(['create'], { clientMode: ['inline'] })),
+	linesField('lines', true, when(['create'])),
+	{
 		displayName: 'Paid Status',
 		name: 'paidMode',
 		type: 'options',
@@ -848,7 +868,6 @@ export const documentFields: INodeProperties[] = [
 		displayOptions: when(['create']),
 		options: [
 			buyerReferenceField,
-			dateField(false),
 			discountRateField(false),
 			{
 				displayName: 'Document Number',
@@ -1060,7 +1079,7 @@ export const documentFields: INodeProperties[] = [
 				description:
 					'Fields to empty on the document. A value set in Update Fields for the same field is ignored.',
 			},
-			dateField(true),
+			dateField,
 			discountRateField(true),
 			dueDateField(true),
 			{
@@ -1174,6 +1193,7 @@ async function createPreSend(
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
 	const clientMode = this.getNodeParameter('clientMode', 'none') as string;
+	const dateMode = this.getNodeParameter('dateMode', 'today') as string;
 	const serviceDateMode = this.getNodeParameter('createServiceDateMode', 'none') as string;
 	const withServiceDate = serviceDateMode === 'set';
 	const input = createDocumentInput(
@@ -1184,6 +1204,8 @@ async function createPreSend(
 			clientId: this.getNodeParameter('clientId', ''),
 			client: this.getNodeParameter('client', {}) as CreateClient,
 			lines: this.getNodeParameter('lines', {}),
+			dateMode,
+			date: dateMode === 'set' ? (this.getNodeParameter('documentDate', '') as string) : '',
 			serviceDateMode,
 			serviceDate: withServiceDate ? (this.getNodeParameter('serviceDate', '') as string) : '',
 			serviceDateType: withServiceDate ? (this.getNodeParameter('serviceDateType', '') as string) : '',
@@ -1201,6 +1223,10 @@ async function createPreSend(
 	}
 	if (clientMode === 'inline' && !(body.client as { name?: string } | undefined)?.name) {
 		throw new NodeOperationError(this.getNode(), 'Enter the client name');
+	}
+	// Without this, a date that cannot be read would turn into today's date unnoticed.
+	if (dateMode === 'set' && !body.date) {
+		throw new NodeOperationError(this.getNode(), 'Enter the document date, for example 2026-12-09');
 	}
 	requestOptions.body = body;
 	return requestOptions;
@@ -1270,19 +1296,13 @@ function listQuery(filters: IDataObject): IDataObject {
 	text('finalized');
 	text('cancelled');
 	text('sort');
-	const from = calendarFromFilter(filters.from);
-	const to = calendarFromFilter(filters.to);
+	const from = calendarDate(filters.from);
+	const to = calendarDate(filters.to);
 	if (from) query.from = from;
 	if (to) query.to = to;
 	const contact = filters.clientId as { value?: string } | undefined;
 	if (contact?.value) query.clientId = contact.value;
 	return query;
-}
-
-function calendarFromFilter(value: unknown): string | undefined {
-	if (typeof value !== 'string' || value.length < 10) return undefined;
-	const day = value.slice(0, 10);
-	return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
 }
 
 async function downloadDocumentFile(this: IExecuteSingleFunctions) {

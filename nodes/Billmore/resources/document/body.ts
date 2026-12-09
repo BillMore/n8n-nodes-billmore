@@ -5,6 +5,7 @@
  * so the API never sees both.
  */
 
+import { calendarDate } from '../../shared/calendar-date';
 import {
 	collectionFlag,
 	collectionList,
@@ -112,7 +113,7 @@ export interface UpdateDocumentInput {
 	clearFields?: string[];
 }
 
-/** Top-level create fields. The service date counts only when its picker is `set`. */
+/** Top-level create fields. The date and the service date count only when their picker is `set`. */
 export interface CreateDocumentForm {
 	type: string;
 	exportType?: string;
@@ -120,6 +121,8 @@ export interface CreateDocumentForm {
 	clientId?: unknown;
 	client?: ClientFields;
 	lines: unknown;
+	dateMode?: string;
+	date?: string;
 	serviceDateMode?: string;
 	serviceDate?: string;
 	serviceDateType?: string;
@@ -170,6 +173,8 @@ export function createDocumentInput(
 		paidDate: form.paidDate,
 		paidNotes: form.paidNotes,
 		...sharedDocumentFields(additionalFields),
+		// Without a date the API uses today.
+		date: form.dateMode === 'set' ? form.date : undefined,
 		number: collectionText(additionalFields.number),
 	};
 }
@@ -234,12 +239,6 @@ const CLEARED_VALUES: Record<string, string | number | null> = {
 	notes: '',
 	orderReference: null,
 };
-
-export function calendarDate(value: unknown): string | undefined {
-	if (typeof value !== 'string' || value.length < 10) return undefined;
-	const day = value.slice(0, 10);
-	return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
-}
 
 export function locatorId(value: unknown): string | undefined {
 	if (typeof value === 'string' && value.trim()) return value.trim();
