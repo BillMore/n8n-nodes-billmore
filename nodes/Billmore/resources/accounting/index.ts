@@ -481,12 +481,11 @@ function positionsField(
 				name: 'position',
 				values: [
 					{
-						displayName: 'Reference',
-						name: 'reference',
-						type: 'string',
-						default: '',
-						required: true,
-						description: 'Short description of the line',
+						displayName: 'Account',
+						name: 'account',
+						type: 'number',
+						default: 0,
+						description: 'SKR account number, for example 6805. Leave 0 for a line without an account.',
 					},
 					{
 						displayName: 'Amount',
@@ -497,18 +496,27 @@ function positionsField(
 						description: 'Gross when price layout is gross, net when it is net',
 					},
 					{
+						displayName: 'Reference',
+						name: 'reference',
+						type: 'string',
+						default: '',
+						required: true,
+						description: 'Short description of the line',
+					},
+					{
+						displayName: 'Reverse-Charge Rate',
+						name: 'reverseChargeRate',
+						type: 'number',
+						default: 0,
+						description:
+							'§ 13b UStG: the rate that applies under reverse charge, for example 19, on a reverse-charge account with tax rate 0. Leave 0 when it does not apply. Only accepted once BillMore enabled it for your company.',
+					},
+					{
 						displayName: 'Tax Rate',
 						name: 'taxRate',
 						type: 'number',
 						default: 0,
 						description: 'Tax percentage. 0 means no tax.',
-					},
-					{
-						displayName: 'Account',
-						name: 'account',
-						type: 'number',
-						default: 0,
-						description: 'SKR account number, for example 6805. Leave 0 for a line without an account.',
 					},
 				],
 			},

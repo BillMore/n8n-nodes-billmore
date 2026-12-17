@@ -17,6 +17,8 @@ export interface AccountingPosition {
 	amount: number;
 	taxRate?: number;
 	account?: number;
+	reverseChargeRate?: number;
+	reverseChargeBase?: number;
 }
 
 export interface AccountingInput {
@@ -146,6 +148,13 @@ export function positionsFrom(value: unknown): AccountingPosition[] {
 		const position: AccountingPosition = { reference, amount };
 		if (taxRate !== undefined) position.taxRate = taxRate;
 		if (account) position.account = Math.trunc(account);
+		// § 13b: 0 means not set, so BillMore keeps a stored rate on an unchanged line.
+		// The base always equals the amount of the 0 % line.
+		const reverseChargeRate = asNumber(row.reverseChargeRate);
+		if (reverseChargeRate !== undefined && reverseChargeRate > 0) {
+			position.reverseChargeRate = reverseChargeRate;
+			position.reverseChargeBase = amount;
+		}
 		positions.push(position);
 	}
 	return positions;

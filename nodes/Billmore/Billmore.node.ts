@@ -9,6 +9,7 @@ import { accountingFields, accountingOperations } from './resources/accounting';
 import { companyOperations } from './resources/company';
 import { contactFields, contactOperations } from './resources/contact';
 import { documentFields, documentOperations } from './resources/document';
+import { paymentFields, paymentOperations } from './resources/payment';
 import { productFields, productOperations } from './resources/product';
 import { BASE_URL } from './shared/constants';
 
@@ -64,6 +65,11 @@ export class Billmore implements INodeType {
 						description: 'Invoices, estimates, and the other document types',
 					},
 					{
+						name: 'Payment',
+						value: 'payment',
+						description: 'Payments of an invoice or booking: partial payments, reversals, corrections',
+					},
+					{
 						name: 'Product',
 						value: 'product',
 						description: 'Items you put on documents',
@@ -75,10 +81,12 @@ export class Billmore implements INodeType {
 			companyOperations,
 			contactOperations,
 			documentOperations,
+			paymentOperations,
 			productOperations,
 			...accountingFields,
 			...contactFields,
 			...documentFields,
+			...paymentFields,
 			...productFields,
 		],
 	};

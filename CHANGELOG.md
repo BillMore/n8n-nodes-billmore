@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- New **Payment** resource for invoices and bookings: **Get** the paid and open amount with the payment history, **Add** a payment, **Settle** the open balance, **Reverse** or **Correct** a payment. Needs individual payments enabled for the company.
+- Booking positions have a **Reverse-Charge Rate** (§ 13b UStG). The base is sent as the line amount. The position fields are now in alphabetical order.
+- **Simplify** keeps `paymentStatus` (open, partial, paid) on documents and bookings.
+- Payment notes can be sent but are not part of any output: the API does not return them.
+
 ## 1.1.2
 
 - **Service Date End** is required when Service Date Type is Service Period, on Document Create and Update. The n8n review asked for this on Create. An expression that returns no end date stops with an error instead of sending a period without an end.

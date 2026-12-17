@@ -9,6 +9,7 @@ export const documentListKeys = [
 	'totalAmount',
 	'currency',
 	'paid',
+	'paymentStatus',
 	'sent',
 	'finalized',
 ];
@@ -24,6 +25,7 @@ export const documentGetKeys = [
 	'currency',
 	'exportType',
 	'paid',
+	'paymentStatus',
 ];
 
 /** Fields a contact list item actually contains. */
@@ -58,6 +60,7 @@ export const accountingKeys = [
 	'date',
 	'paid',
 	'paidDate',
+	'paymentStatus',
 	'documentNumber',
 	'clientId',
 	'priceLayout',

@@ -42,6 +42,7 @@ A receipt upload must be a PDF or XML of **4 MB** or smaller.
 | Contact | Get many, Get, Create, Update, Delete |
 | Product | Get many, Get, Create, Update, Delete |
 | Accounting | Get many, Get, Create, Update, Delete, Upload receipt, Download receipt, Delete receipt |
+| Payment | Get, Add, Settle, Reverse, Correct (for an invoice or a booking) |
 | Company | Get the company, Get usage |
 
 **BillMore Trigger** polls for new items.
@@ -65,6 +66,8 @@ There is no booking trigger. The booking list is ordered by booking date, not by
 - Downloads put the file on the binary property `data`, with the file name from the response. Add your storage or email node after the download and use that property.
 - **Simplify** on Get and Get Many keeps the most useful fields for documents, contacts, and bookings.
 - Receipt upload reads the binary property you name (default `data`) and replaces the one receipt stored on that booking.
+- **Payment** works for every company. The first part payment makes the company use individual payments for good; BillMore apps from before that feature then need an update. Run **Get** first and map its `version` into **Expected Version** of the write. Amounts are entered in the currency and sent as cents. Set your own **Operation ID** under **Options** if a re-run must not record a payment twice; an empty one gets a new ID on every run. A **Note** is stored but never returned: notes can be confidential, so the payment output has none.
+- A booking position's **Reverse-Charge Rate** (§ 13b UStG) belongs on a reverse-charge account at tax rate 0; 0 means not set, and BillMore keeps the stored rate of a line whose account stays the same. A line that replaces a reverse-charge line under another account is refused until the rate is stated again; removing a stored rate is done in BillMore.
 
 ## Example workflows
 

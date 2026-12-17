@@ -180,3 +180,20 @@ test('a kept booking field is left out of the update', () => {
 	});
 	assert.deepEqual(body, {});
 });
+
+test('a reverse-charge rate is sent with the amount as its base, 0 leaves it out', () => {
+	const body = buildAccountingBody(
+		updateAccountingInput({ paymentStatus: '', currencyMode: '' }, {
+			positions: {
+				position: [
+					{ reference: 'Bauleistung', amount: 1000, taxRate: 0, account: 5925, reverseChargeRate: 19 },
+					{ reference: 'Telefon', amount: 50, taxRate: 19, account: 6805, reverseChargeRate: 0 },
+				],
+			},
+		}),
+	);
+	assert.deepEqual(body.positions, [
+		{ reference: 'Bauleistung', amount: 1000, taxRate: 0, account: 5925, reverseChargeRate: 19, reverseChargeBase: 1000 },
+		{ reference: 'Telefon', amount: 50, taxRate: 19, account: 6805 },
+	]);
+});
