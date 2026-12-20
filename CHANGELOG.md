@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0
+
+- Document **Get Many** has three new filters: **Paid From Date** and **Paid To Date** for the day an invoice was paid in full, and **Due Before** for the due date. **Due Before** together with **Paid** set to No lists overdue invoices. Partly paid invoices have no paid date and are not matched by the paid date filters.
+- Document **Get Many** has a new **Options** field with **Include Amounts**. It adds `netAmount` and `vatAmount` to every document, so a report no longer needs one **Get** per document. **Simplify** keeps both fields.
+- Document **Get Many** now returns `paidNotes`.
+- When the daily request quota of the API key is used up, the error now says that requests work again after 00:00 UTC.
+- Contact **Create** and **Update** have an **Address Format** picker: **Address Lines** (the three free lines) or **Structured** (street, postal code, city, address addition). **Additional Fields** and **Update Fields** offer the address fields of the chosen format, and only those are sent. E-invoices need the structured address, or postal code and city in Address Line 2.
+- On Contact **Update**, **Address Format** starts at **Keep Current Address**, which offers and sends no address field. A workflow saved with an earlier version that sets Address Line 1, 2, or 3 on Update no longer changes the address until you choose **Address Lines** there. Contact Create and the client typed into a document send what they sent before.
+- Document **Create** and **Update** have a **Client Address Format** picker next to **Client Details**, with the same two formats.
+- New contact fields for e-invoices: **Buyer Reference** (Leitweg-ID), **Default Export Type**, and **Electronic Address** with its scheme. **Client Details** on a document has **Buyer Reference** and **Electronic Address** too. **Clear Fields** on Contact Update lists the new fields.
+
 ## 1.3.0
 
 - New **Idempotency Key**: under **Additional Fields** on Create for documents, contacts, products, and accounting entries, and under **Options** on payment Add, Settle, Reverse, and Correct. With a key, a repeated run with the same data is answered with the result of the first run instead of creating a duplicate or recording a payment twice. Keys are remembered for 24 hours, payment keys permanently. Without a key nothing changes.

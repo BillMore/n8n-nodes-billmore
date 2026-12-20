@@ -2,10 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
+	buildClient,
 	buildCreateDocumentBody,
 	buildUpdateDocumentBody,
 	cancelDocumentBody,
 	createDocumentInput,
+	documentListQuery,
 	updateDocumentInput,
 } = require('../dist/nodes/Billmore/resources/document/body.js');
 
@@ -340,4 +342,168 @@ test('a service period without a readable end stops before the request', async (
 	assert.equal(updated.serviceDateEnd, '2026-10-31');
 	const single = await run('create', { ...create, serviceDateType: 'service-date' });
 	assert.equal(single.serviceDateEnd, undefined);
+});
+
+test('Get Many without filters sends no query', () => {
+	assert.deepEqual(documentListQuery({}, {}), {});
+});
+
+test('Get Many sends the paid and due date filters as calendar days', () => {
+	const query = documentListQuery(
+		{
+			type: 'invoice',
+			paid: 'true',
+			paidFrom: '2026-01-01T00:00:00.000Z',
+			paidTo: '2026-01-31',
+			dueBefore: '2026-02-01T09:30:00',
+			clientId: { mode: 'list', value: 'abc123' },
+		},
+		{},
+	);
+	assert.deepEqual(query, {
+		type: 'invoice',
+		paid: 'true',
+		paidFrom: '2026-01-01',
+		paidTo: '2026-01-31',
+		dueBefore: '2026-02-01',
+		clientId: 'abc123',
+	});
+});
+
+test('Get Many leaves out an unset filter and a date that cannot be read', () => {
+	const query = documentListQuery({ paid: '', paidFrom: '', dueBefore: '31.01.2026', clientId: { value: '' } }, {});
+	assert.deepEqual(query, {});
+});
+
+test('Get Many asks for the amounts only with Include Amounts', () => {
+	assert.equal(documentListQuery({}, { includeAmounts: true }).include, 'amounts');
+	assert.equal(documentListQuery({}, { includeAmounts: 'true' }).include, 'amounts');
+	assert.equal(documentListQuery({}, { includeAmounts: false }).include, undefined);
+});
+
+const typedClient = {
+	name: ' Mein Kunde ',
+	name2: 'Einkauf',
+	clientNumber: 'K-1',
+	address1: 'Musterstraße 1',
+	address2: '10115 Berlin',
+	address3: 'Hinterhaus',
+	street: 'Musterstraße 1',
+	zip: '10115',
+	city: 'Berlin',
+	addressAddition: 'Hinterhaus',
+	countryCode: 'DE',
+	contactPerson: 'Max Mustermann',
+	email: 'info@example.com',
+	phone: '+49 170 123456',
+	taxNumber: 'DE123456789',
+	notes: 'Note',
+	buyerReference: '04011000-12345-34',
+	electronicAddress: { address: { scheme: '0204', value: '04011000-12345-34' } },
+	somethingElse: 'ignored',
+};
+
+const typedClientBody = {
+	name: 'Mein Kunde',
+	name2: 'Einkauf',
+	clientNumber: 'K-1',
+	countryCode: 'DE',
+	contactPerson: 'Max Mustermann',
+	email: 'info@example.com',
+	phone: '+49 170 123456',
+	taxNumber: 'DE123456789',
+	notes: 'Note',
+	buyerReference: '04011000-12345-34',
+	electronicAddress: { scheme: '0204', value: '04011000-12345-34' },
+};
+
+const typedClientLines = {
+	address1: 'Musterstraße 1',
+	address2: '10115 Berlin',
+	address3: 'Hinterhaus',
+};
+
+const typedClientStructured = {
+	addressMode: 'structured',
+	street: 'Musterstraße 1',
+	zip: '10115',
+	city: 'Berlin',
+	addressAddition: 'Hinterhaus',
+};
+
+test('a typed client with Address Lines sends the lines and no address format', () => {
+	assert.deepEqual(buildClient(typedClient, 'lines'), { ...typedClientBody, ...typedClientLines });
+});
+
+test('a typed client with Structured sends the format and the structured fields, not the lines', () => {
+	assert.deepEqual(buildClient(typedClient, 'structured'), { ...typedClientBody, ...typedClientStructured });
+});
+
+// A workflow saved with 1.3.0 has no Client Address Format and only the fields of that version.
+test('a typed client from a workflow without the Client Address Format is sent as before', () => {
+	const client = {
+		name: 'Mein Kunde',
+		name2: 'Einkauf',
+		clientNumber: 'K-1',
+		...typedClientLines,
+		countryCode: 'DE',
+		contactPerson: 'Max Mustermann',
+		email: 'info@example.com',
+		phone: '+49 170 123456',
+		taxNumber: 'DE123456789',
+		notes: 'Note',
+	};
+	assert.deepEqual(buildClient(client), client);
+	assert.deepEqual(buildClient(client, undefined), client);
+
+	const { clientAddressMode, ...form } = { ...createForm, clientMode: 'inline', client };
+	assert.equal(clientAddressMode, undefined);
+	assert.deepEqual(buildCreateDocumentBody(createDocumentInput(form, {})).client, client);
+	assert.deepEqual(
+		buildUpdateDocumentBody(updateDocumentInput({ ...keepAll, clientMode: 'inline', client }, {})),
+		{ client },
+	);
+});
+
+test('create and update pass the Client Address Format on to the typed client', () => {
+	const created = buildCreateDocumentBody(
+		createDocumentInput(
+			{ ...createForm, clientMode: 'inline', client: typedClient, clientAddressMode: 'structured' },
+			{},
+		),
+	);
+	assert.deepEqual(created.client, { ...typedClientBody, ...typedClientStructured });
+	assert.equal(created.clientId, undefined);
+
+	const updated = buildUpdateDocumentBody(
+		updateDocumentInput(
+			{ ...keepAll, clientMode: 'inline', client: typedClient, clientAddressMode: 'structured' },
+			{},
+		),
+	);
+	assert.deepEqual(updated, { client: { ...typedClientBody, ...typedClientStructured } });
+
+	const lines = buildUpdateDocumentBody(
+		updateDocumentInput({ ...keepAll, clientMode: 'inline', client: typedClient, clientAddressMode: 'lines' }, {}),
+	);
+	assert.deepEqual(lines, { client: { ...typedClientBody, ...typedClientLines } });
+});
+
+test('the Client Address Format counts only for a typed client', () => {
+	const existing = buildCreateDocumentBody(
+		createDocumentInput({ ...createForm, client: typedClient, clientAddressMode: 'structured' }, {}),
+	);
+	assert.equal(existing.clientId, 'contact1');
+	assert.equal(existing.client, undefined);
+
+	const kept = buildUpdateDocumentBody(
+		updateDocumentInput({ ...keepAll, client: typedClient, clientAddressMode: 'structured' }, {}),
+	);
+	assert.deepEqual(kept, {});
+});
+
+test('a typed client without any field is not sent, also with Structured', () => {
+	assert.equal(buildClient({}, 'structured'), undefined);
+	assert.equal(buildClient({ street: ' ' }, 'structured'), undefined);
+	assert.equal(buildClient(undefined, 'structured'), undefined);
 });

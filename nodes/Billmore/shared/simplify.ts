@@ -7,6 +7,9 @@ export const documentListKeys = [
 	'date',
 	'clientName',
 	'totalAmount',
+	// Present with the option Include Amounts only
+	'netAmount',
+	'vatAmount',
 	'currency',
 	'paid',
 	'paymentStatus',

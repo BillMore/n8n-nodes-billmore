@@ -1,10 +1,16 @@
 /**
  * Builds the JSON body for create and update.
  * The form only shows one side of each choice (contact or typed client,
- * net or gross, keep or set or clear). This function sends only that side,
- * so the API never sees both.
+ * net or gross, keep or set or clear, address lines or structured address).
+ * This function sends only that side, so the API never sees both.
  */
 
+import {
+	ADDRESS_LINE_KEYS,
+	STRUCTURED_ADDRESS_KEYS,
+	addressFormat,
+	electronicAddressBody,
+} from '../../shared/address';
 import { calendarDate } from '../../shared/calendar-date';
 import {
 	collectionFlag,
@@ -44,12 +50,19 @@ interface ClientFields {
 	address1?: string;
 	address2?: string;
 	address3?: string;
+	street?: string;
+	zip?: string;
+	city?: string;
+	addressAddition?: string;
 	countryCode?: string;
 	contactPerson?: string;
 	email?: string;
 	phone?: string;
 	taxNumber?: string;
 	notes?: string;
+	buyerReference?: string;
+	/** Value of the Electronic Address field: `{ address: { scheme, value } }`. */
+	electronicAddress?: unknown;
 }
 
 export interface CreateDocumentInput {
@@ -62,6 +75,8 @@ export interface CreateDocumentInput {
 	clientMode?: string;
 	clientId?: unknown;
 	client?: ClientFields;
+	/** Value of the Client Address Format picker: `lines` or `structured`. */
+	clientAddressMode?: string;
 	lines: unknown;
 	introduction?: string;
 	notes?: string;
@@ -88,6 +103,8 @@ export interface UpdateDocumentInput {
 	clientMode?: string;
 	clientId?: unknown;
 	client?: ClientFields;
+	/** Value of the Client Address Format picker: `lines` or `structured`. */
+	clientAddressMode?: string;
 	lines?: unknown;
 	introduction?: string;
 	notes?: string;
@@ -120,6 +137,8 @@ export interface CreateDocumentForm {
 	clientMode?: string;
 	clientId?: unknown;
 	client?: ClientFields;
+	/** Value of the Client Address Format picker: `lines` or `structured`. */
+	clientAddressMode?: string;
 	lines: unknown;
 	dateMode?: string;
 	date?: string;
@@ -142,6 +161,7 @@ export type UpdateDocumentForm = Pick<
 	| 'clientMode'
 	| 'clientId'
 	| 'client'
+	| 'clientAddressMode'
 	| 'paidMode'
 	| 'paidDate'
 	| 'paidNotes'
@@ -165,6 +185,7 @@ export function createDocumentInput(
 		clientMode: form.clientMode,
 		clientId: form.clientId,
 		client: form.client,
+		clientAddressMode: form.clientAddressMode,
 		lines: form.lines,
 		serviceDate: withServiceDate ? form.serviceDate : undefined,
 		serviceDateType: withServiceDate ? form.serviceDateType : undefined,
@@ -191,6 +212,7 @@ export function updateDocumentInput(
 		clientMode: form.clientMode,
 		clientId: form.clientId,
 		client: form.client,
+		clientAddressMode: form.clientAddressMode,
 		paidMode: form.paidMode,
 		paidDate: form.paidDate,
 		paidNotes: form.paidNotes,
@@ -206,6 +228,26 @@ export function updateDocumentInput(
 		lines: updateFields.lines,
 		clearFields: collectionList(updateFields.clearFields),
 	};
+}
+
+/**
+ * Query of Get Many from its Filters and Options. A filter that is not set,
+ * or a date that cannot be read, is left out.
+ */
+export function documentListQuery(filters: CollectionValues, options: CollectionValues): DocumentBody {
+	const query: DocumentBody = {};
+	for (const key of ['type', 'paid', 'sent', 'finalized', 'cancelled', 'sort']) {
+		const value = filters[key];
+		if (typeof value === 'string' && value.trim()) query[key] = value.trim();
+	}
+	for (const key of ['from', 'to', 'paidFrom', 'paidTo', 'dueBefore']) {
+		const day = calendarDate(filters[key]);
+		if (day) query[key] = day;
+	}
+	const contact = locatorId(filters.clientId);
+	if (contact) query.clientId = contact;
+	if (collectionFlag(options.includeAmounts)) query.include = 'amounts';
+	return query;
 }
 
 /** Body of Cancel: the reason only when it has text. */
@@ -276,7 +318,7 @@ export function buildCreateDocumentBody(input: CreateDocumentInput): DocumentBod
 		const clientId = locatorId(input.clientId);
 		if (clientId) body.clientId = clientId;
 	} else if (input.clientMode === 'inline') {
-		const client = buildClient(input.client);
+		const client = buildClient(input.client, input.clientAddressMode);
 		if (client) body.client = client;
 	}
 
@@ -317,7 +359,7 @@ export function buildUpdateDocumentBody(input: UpdateDocumentInput): DocumentBod
 		const clientId = locatorId(input.clientId);
 		if (clientId) body.clientId = clientId;
 	} else if (input.clientMode === 'inline') {
-		const client = buildClient(input.client);
+		const client = buildClient(input.client, input.clientAddressMode);
 		if (client) body.client = client;
 	}
 
@@ -410,26 +452,40 @@ function buildTextLine(line: LineFields): DocumentBody {
 	return body;
 }
 
-export function buildClient(client: ClientFields | undefined): DocumentBody | undefined {
+/**
+ * The client typed into the document. With Address Lines (also when the
+ * picker has no value, as in a workflow saved before it existed) the lines
+ * are sent and no format, which the API reads as lines. With Structured,
+ * `addressMode: structured` and the structured fields are sent. The fields of
+ * the other format are never sent.
+ */
+export function buildClient(
+	client: ClientFields | undefined,
+	addressMode?: string,
+): DocumentBody | undefined {
 	if (!client) return undefined;
+	const structured = addressFormat(addressMode) === 'structured';
 	const body: DocumentBody = {};
 	for (const key of [
 		'name',
 		'name2',
 		'clientNumber',
-		'address1',
-		'address2',
-		'address3',
+		...(structured ? STRUCTURED_ADDRESS_KEYS : ADDRESS_LINE_KEYS),
 		'countryCode',
 		'contactPerson',
 		'email',
 		'phone',
 		'taxNumber',
 		'notes',
+		'buyerReference',
 	] as const) {
 		assignText(body, key, client[key]);
 	}
-	return Object.keys(body).length ? body : undefined;
+	const electronicAddress = electronicAddressBody(client.electronicAddress);
+	if (electronicAddress) body.electronicAddress = electronicAddress;
+	if (!Object.keys(body).length) return undefined;
+	if (structured) body.addressMode = 'structured';
+	return body;
 }
 
 function assignServiceDate(

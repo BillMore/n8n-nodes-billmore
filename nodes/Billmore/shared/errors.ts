@@ -68,6 +68,9 @@ function howToFix(statusCode: number | undefined, message: string): string {
 		case 422:
 			return 'The invoice data is not valid for this e-invoice format. Complete the document in BillMore, or choose PDF.';
 		case 429:
+			if (lower.includes('limit exceeded')) {
+				return 'This key used up its 5,000 requests for today. Requests work again after 00:00 UTC. Set a trigger to poll every 15 minutes.';
+			}
 			return 'This key reached its request limit. Try again later, or set a trigger to poll every 15 minutes.';
 		default:
 			return 'Check the values in this node and try again.';

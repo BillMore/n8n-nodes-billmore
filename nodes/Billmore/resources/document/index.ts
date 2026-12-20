@@ -6,8 +6,13 @@ import {
 	type INodeProperties,
 } from 'n8n-workflow';
 
+import {
+	addressFormatOptions,
+	electronicAddressField,
+	forAddressFormat,
+	structuredAddressFields,
+} from '../../shared/address';
 import { downloadBillmoreFile } from '../../shared/binary';
-import { calendarDate } from '../../shared/calendar-date';
 import { asCollection } from '../../shared/collection';
 import { BASE_URL } from '../../shared/constants';
 import { countryOptions } from '../../shared/countries';
@@ -20,6 +25,7 @@ import {
 	buildUpdateDocumentBody,
 	cancelDocumentBody,
 	createDocumentInput,
+	documentListQuery,
 	updateDocumentInput,
 } from './body';
 
@@ -362,7 +368,28 @@ function linesField(
 	};
 }
 
-function clientDetails(name: string, displayOptions: INodeProperties['displayOptions']): INodeProperties {
+/** Picker for the address format of a client typed into the document. Shown with Client Details. */
+function clientAddressFormat(name: string, displayOptions: INodeProperties['displayOptions']): INodeProperties {
+	return {
+		displayName: 'Client Address Format',
+		name,
+		type: 'options',
+		default: 'lines',
+		displayOptions,
+		options: addressFormatOptions,
+		description:
+			'Whether the client address is three free lines, or street, postal code, and city. Client Details offers the address fields of this format.',
+	};
+}
+
+/** `addressPicker` is the name of the Client Address Format picker that belongs to this collection. */
+function clientDetails(
+	name: string,
+	addressPicker: string,
+	displayOptions: INodeProperties['displayOptions'],
+): INodeProperties {
+	const lines = forAddressFormat(addressPicker, 'lines');
+	const structured = structuredAddressFields(addressPicker);
 	return {
 		displayName: 'Client Details',
 		name,
@@ -372,12 +399,14 @@ function clientDetails(name: string, displayOptions: INodeProperties['displayOpt
 		description: 'Stored on the document only. No contact is created.',
 		displayOptions,
 		options: [
+			structured.addressAddition,
 			{
 				displayName: 'Address Line 1',
 				name: 'address1',
 				type: 'string',
 				default: '',
 				description: 'First line of the address',
+				displayOptions: lines,
 			},
 			{
 				displayName: 'Address Line 2',
@@ -385,6 +414,7 @@ function clientDetails(name: string, displayOptions: INodeProperties['displayOpt
 				type: 'string',
 				default: '',
 				description: 'Often the postcode and city, for example 10115 Berlin',
+				displayOptions: lines,
 			},
 			{
 				displayName: 'Address Line 3',
@@ -392,7 +422,18 @@ function clientDetails(name: string, displayOptions: INodeProperties['displayOpt
 				type: 'string',
 				default: '',
 				description: 'Third line of the address',
+				displayOptions: lines,
 			},
+			{
+				displayName: 'Buyer Reference',
+				name: 'buyerReference',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. 04011000-12345-34',
+				description:
+					'Buyer reference or Leitweg-ID of this client for the e-invoice. The Buyer Reference of the document takes its place.',
+			},
+			structured.city,
 			{
 				displayName: 'Client Number',
 				name: 'clientNumber',
@@ -415,6 +456,7 @@ function clientDetails(name: string, displayOptions: INodeProperties['displayOpt
 				options: countryOptions,
 				description: 'Country of the client address',
 			},
+			electronicAddressField,
 			{
 				displayName: 'Email',
 				name: 'email',
@@ -451,6 +493,8 @@ function clientDetails(name: string, displayOptions: INodeProperties['displayOpt
 				default: '',
 				description: 'Phone number of the client',
 			},
+			structured.zip,
+			structured.street,
 			{
 				displayName: 'Tax Number',
 				name: 'taxNumber',
@@ -672,6 +716,14 @@ export const documentFields: INodeProperties[] = [
 				description: 'Filter by document type',
 			},
 			{
+				displayName: 'Due Before',
+				name: 'dueBefore',
+				type: 'dateTime',
+				default: '',
+				description:
+					'Due date before this day. Together with Paid set to No, this lists overdue invoices. Documents without a due date are left out.',
+			},
+			{
 				displayName: 'Finalized',
 				name: 'finalized',
 				type: 'options',
@@ -693,6 +745,22 @@ export const documentFields: INodeProperties[] = [
 				default: '',
 				options: statusFlag,
 				description: 'Filter by the paid flag',
+			},
+			{
+				displayName: 'Paid From Date',
+				name: 'paidFrom',
+				type: 'dateTime',
+				default: '',
+				description:
+					'Paid in full on or after this day. Partly paid invoices have no paid date and are left out.',
+			},
+			{
+				displayName: 'Paid To Date',
+				name: 'paidTo',
+				type: 'dateTime',
+				default: '',
+				description:
+					'Paid in full on or before this day. Partly paid invoices have no paid date and are left out.',
 			},
 			{
 				displayName: 'Sent',
@@ -721,6 +789,24 @@ export const documentFields: INodeProperties[] = [
 				type: 'dateTime',
 				default: '',
 				description: 'Document date on or before this day',
+			},
+		],
+	},
+	{
+		displayName: 'Options',
+		name: 'options',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: when(['getAll']),
+		options: [
+			{
+				displayName: 'Include Amounts',
+				name: 'includeAmounts',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether to add the net and VAT amount to every document. Without it the list has only the total amount.',
 			},
 		],
 	},
@@ -831,7 +917,8 @@ export const documentFields: INodeProperties[] = [
 		}),
 		displayOptions: when(['create'], { clientMode: ['existing'] }),
 	},
-	clientDetails('client', when(['create'], { clientMode: ['inline'] })),
+	clientAddressFormat('clientAddressMode', when(['create'], { clientMode: ['inline'] })),
+	clientDetails('client', 'clientAddressMode', when(['create'], { clientMode: ['inline'] })),
 	linesField('lines', true, when(['create'])),
 	{
 		displayName: 'Paid Status',
@@ -957,7 +1044,8 @@ export const documentFields: INodeProperties[] = [
 		}),
 		displayOptions: when(['update'], { updateClientMode: ['existing'] }),
 	},
-	clientDetails('updateClient', when(['update'], { updateClientMode: ['inline'] })),
+	clientAddressFormat('updateClientAddressMode', when(['update'], { updateClientMode: ['inline'] })),
+	clientDetails('updateClient', 'updateClientAddressMode', when(['update'], { updateClientMode: ['inline'] })),
 	{
 		displayName: 'Paid Status',
 		name: 'updatePaidMode',
@@ -1208,6 +1296,7 @@ async function createPreSend(
 			clientMode,
 			clientId: this.getNodeParameter('clientId', ''),
 			client: this.getNodeParameter('client', {}) as CreateClient,
+			clientAddressMode: this.getNodeParameter('clientAddressMode', 'lines') as string,
 			lines: this.getNodeParameter('lines', {}),
 			dateMode,
 			date: dateMode === 'set' ? (this.getNodeParameter('documentDate', '') as string) : '',
@@ -1269,6 +1358,7 @@ async function updatePreSend(
 			clientMode,
 			clientId: this.getNodeParameter('updateClientId', ''),
 			client: this.getNodeParameter('updateClient', {}) as CreateClient,
+			clientAddressMode: this.getNodeParameter('updateClientAddressMode', 'lines') as string,
 			paidMode: this.getNodeParameter('updatePaidMode', 'keep') as string,
 			paidDate: this.getNodeParameter('updatePaidDate', '') as string,
 			paidNotes: this.getNodeParameter('updatePaidNotes', '') as string,
@@ -1300,29 +1390,11 @@ async function cancelPreSend(
 }
 
 async function listDocuments(this: IExecuteSingleFunctions) {
-	const filters = this.getNodeParameter('filters', {}) as IDataObject;
-	return listBillmore.call(this, '/documents', listQuery(filters), documentListKeys);
-}
-
-function listQuery(filters: IDataObject): IDataObject {
-	const query: IDataObject = {};
-	const text = (key: string) => {
-		const value = filters[key];
-		if (typeof value === 'string' && value.trim()) query[key] = value.trim();
-	};
-	text('type');
-	text('paid');
-	text('sent');
-	text('finalized');
-	text('cancelled');
-	text('sort');
-	const from = calendarDate(filters.from);
-	const to = calendarDate(filters.to);
-	if (from) query.from = from;
-	if (to) query.to = to;
-	const contact = filters.clientId as { value?: string } | undefined;
-	if (contact?.value) query.clientId = contact.value;
-	return query;
+	const query = documentListQuery(
+		asCollection(this.getNodeParameter('filters', {})),
+		asCollection(this.getNodeParameter('options', {})),
+	);
+	return listBillmore.call(this, '/documents', query as IDataObject, documentListKeys);
 }
 
 async function downloadDocumentFile(this: IExecuteSingleFunctions) {
