@@ -11,6 +11,7 @@ import { calendarDate } from '../../shared/calendar-date';
 import { asCollection } from '../../shared/collection';
 import { BASE_URL } from '../../shared/constants';
 import { countryOptions } from '../../shared/countries';
+import { idempotencyKeyField, withIdempotencyKey } from '../../shared/idempotency';
 import { listBillmore } from '../../shared/list';
 import { idLocator, recordPath, recordUrl, type RecordPath } from '../../shared/locators';
 import { documentListKeys, simplifyItem } from '../../shared/simplify';
@@ -880,6 +881,7 @@ export const documentFields: INodeProperties[] = [
 			},
 			dueDateField(false),
 			finalizeField,
+			idempotencyKeyField,
 			introductionField(false),
 			languageField(false),
 			notesField(false),
@@ -1198,6 +1200,7 @@ async function createPreSend(
 	const dateMode = this.getNodeParameter('dateMode', 'today') as string;
 	const serviceDateMode = this.getNodeParameter('createServiceDateMode', 'none') as string;
 	const withServiceDate = serviceDateMode === 'set';
+	const additionalFields = asCollection(this.getNodeParameter('additionalFields', {}));
 	const input = createDocumentInput(
 		{
 			type: this.getNodeParameter('type') as string,
@@ -1216,7 +1219,7 @@ async function createPreSend(
 			paidDate: this.getNodeParameter('paidDate', '') as string,
 			paidNotes: this.getNodeParameter('paidNotes', '') as string,
 		},
-		asCollection(this.getNodeParameter('additionalFields', {})),
+		additionalFields,
 	);
 	const body = buildCreateDocumentBody(input);
 	const builtLines = body.lines as Array<{ type?: string }>;
@@ -1232,7 +1235,7 @@ async function createPreSend(
 	}
 	assertServicePeriodEnd(this, body);
 	requestOptions.body = body;
-	return requestOptions;
+	return withIdempotencyKey(requestOptions, additionalFields.idempotencyKey);
 }
 
 /** A service period has a start and an end. The form marks the end as required; this covers an expression that returns nothing. */

@@ -7,6 +7,7 @@ import {
 
 import { asCollection } from '../../shared/collection';
 import { countryOptions } from '../../shared/countries';
+import { idempotencyKeyField, withIdempotencyKey } from '../../shared/idempotency';
 import { idLocator, recordUrl, type RecordPath } from '../../shared/locators';
 import { contactListKeys } from '../../shared/simplify';
 import { listBillmore } from '../../shared/list';
@@ -231,6 +232,7 @@ export const contactFields: INodeProperties[] = [
 			textField('Debtor Number', 'debtorNumber', 'Number used when this contact is a customer'),
 			textField('Email', 'email', 'Email address', { placeholder: 'e.g. name@company.com' }),
 			textField('IBAN', 'iban', 'Bank account IBAN'),
+			idempotencyKeyField,
 			textField('Name Line 2', 'name2', 'Second name line, for example a department'),
 			notesField(false),
 			textField('Phone', 'phone', 'Phone number', { placeholder: 'e.g. +49 170 123456' }),
@@ -323,19 +325,20 @@ async function createPreSend(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
+	const additionalFields = asCollection(this.getNodeParameter('additionalFields', {}));
 	const input = createContactInput(
 		{
 			type: this.getNodeParameter('contactType', '') as string,
 			name: this.getNodeParameter('name', '') as string,
 		},
-		asCollection(this.getNodeParameter('additionalFields', {})),
+		additionalFields,
 	);
 	const body = buildContactBody(input);
 	if (!body.name) {
 		throw new NodeOperationError(this.getNode(), 'Enter the contact name');
 	}
 	requestOptions.body = body;
-	return requestOptions;
+	return withIdempotencyKey(requestOptions, additionalFields.idempotencyKey);
 }
 
 async function updatePreSend(

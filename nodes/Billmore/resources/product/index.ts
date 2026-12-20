@@ -6,6 +6,7 @@ import {
 } from 'n8n-workflow';
 
 import { asCollection } from '../../shared/collection';
+import { idempotencyKeyField, withIdempotencyKey } from '../../shared/idempotency';
 import { idLocator, recordUrl, type RecordPath } from '../../shared/locators';
 import { listBillmore } from '../../shared/list';
 import { buildProductBody, createProductInput, updateProductInput } from './body';
@@ -202,6 +203,7 @@ export const productFields: INodeProperties[] = [
 		displayOptions: when(['create']),
 		options: [
 			textField('Barcode', 'barcode', 'Barcode or SKU'),
+			idempotencyKeyField,
 			textField('Item Description', 'title2', 'Second line under the product name'),
 			notesField(false),
 			textField('Unit', 'unit', 'Unit of the quantity, for example h or pcs', { placeholder: 'e.g. h' }),
@@ -287,6 +289,7 @@ async function createPreSend(
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
 	const priceMode = this.getNodeParameter('priceMode', '') as string;
+	const additionalFields = asCollection(this.getNodeParameter('additionalFields', {}));
 	const input = createProductInput(
 		{
 			title: this.getNodeParameter('title', '') as string,
@@ -298,14 +301,14 @@ async function createPreSend(
 					? this.getNodeParameter('productVatRate', 0)
 					: undefined,
 		},
-		asCollection(this.getNodeParameter('additionalFields', {})),
+		additionalFields,
 	);
 	const body = buildProductBody(input);
 	if (!body.title) {
 		throw new NodeOperationError(this.getNode(), 'Enter the product title');
 	}
 	requestOptions.body = body;
-	return requestOptions;
+	return withIdempotencyKey(requestOptions, additionalFields.idempotencyKey);
 }
 
 async function updatePreSend(

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- New **Idempotency Key**: under **Additional Fields** on Create for documents, contacts, products, and accounting entries, and under **Options** on payment Add, Settle, Reverse, and Correct. With a key, a repeated run with the same data is answered with the result of the first run instead of creating a duplicate or recording a payment twice. Keys are remembered for 24 hours, payment keys permanently. Without a key nothing changes.
+- Payment **Add**, **Settle**, **Reverse**, and **Correct** no longer have **Expected Version**. The BillMore API has no payment version anymore, so there is no need to run **Get** first. A value saved in a workflow from 1.2.0 is ignored. The `version` field is gone from the payment output.
+- **Idempotency Key** replaces the payment option **Operation ID**, so every operation uses the same field.
+- With 1.2.0, a payment write that maps **Expected Version** from **Get** stops with an error once the API no longer returns `version`. Update to 1.3.0. A fixed number typed into the field keeps working, since the API ignores it.
+
 ## 1.2.0
 
 - New **Payment** resource for invoices and bookings: **Get** the paid and open amount with the payment history, **Add** a payment, **Settle** the open balance, **Reverse** or **Correct** a payment. Works for every company. The first part payment makes the company use individual payments for good.

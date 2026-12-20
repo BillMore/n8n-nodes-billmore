@@ -1,4 +1,3 @@
-import { randomUUID } from 'crypto';
 import {
 	NodeOperationError,
 	type IExecuteSingleFunctions,
@@ -7,6 +6,7 @@ import {
 } from 'n8n-workflow';
 
 import { asCollection, collectionText } from '../../shared/collection';
+import { paymentIdempotencyKeyField, withIdempotencyKey } from '../../shared/idempotency';
 import { idLocator } from '../../shared/locators';
 import { buildPaymentRequest, type PaymentAction } from './body';
 
@@ -48,18 +48,15 @@ function paymentPreSend(action: PaymentAction) {
 					? (this.getNodeParameter('paymentMethod', '') as string)
 					: action === 'settle' ? (this.getNodeParameter('settleMethod', '') as string) : undefined,
 				date: write ? this.getNodeParameter('paymentDate', '') : undefined,
-				expectedVersion: write ? this.getNodeParameter('expectedVersion', 0) : undefined,
 				note: collectionText(options.note),
-				operationId: collectionText(options.operationId),
 			},
-			randomUUID,
 		);
 		if ('error' in result) {
 			throw new NodeOperationError(this.getNode(), result.error);
 		}
 		requestOptions.url = result.url;
 		if (result.body) requestOptions.body = result.body;
-		return requestOptions;
+		return write ? withIdempotencyKey(requestOptions, options.idempotencyKey) : requestOptions;
 	};
 }
 
@@ -189,17 +186,6 @@ export const paymentFields: INodeProperties[] = [
 		description: 'Day of the payment, or of the reversal',
 	},
 	{
-		displayName: 'Expected Version',
-		name: 'expectedVersion',
-		type: 'number',
-		typeOptions: { minValue: 0 },
-		default: 0,
-		required: true,
-		displayOptions: when(writeOperations),
-		description:
-			'The Version field returned by Get, mapped from that step. 0 for a record without individual payments. If the payments changed since, BillMore refuses the request instead of recording against an old state.',
-	},
-	{
 		displayName: 'Options',
 		name: 'paymentOptions',
 		type: 'collection',
@@ -207,6 +193,7 @@ export const paymentFields: INodeProperties[] = [
 		default: {},
 		displayOptions: when(writeOperations),
 		options: [
+			paymentIdempotencyKeyField,
 			{
 				displayName: 'Note',
 				name: 'note',
@@ -214,15 +201,6 @@ export const paymentFields: INodeProperties[] = [
 				default: '',
 				description:
 					'Optional note, up to 500 characters. Stored with the payment but never returned, since notes can be confidential.',
-			},
-			{
-				displayName: 'Operation ID',
-				name: 'operationId',
-				type: 'string',
-				default: '',
-				placeholder: 'e.g. 1b4e28ba-2fa1-41d2-883f-0016d3cca427',
-				description:
-					'A UUID for this payment action. Repeating a request with the same ID never records it twice. Leave empty to get a new ID on every run.',
 			},
 		],
 	},

@@ -9,6 +9,7 @@ import {
 import { billmoreStatusError, downloadBillmoreFile, messageFromBody } from '../../shared/binary';
 import { asCollection } from '../../shared/collection';
 import { BASE_URL, RECEIPT_MAX_BYTES } from '../../shared/constants';
+import { idempotencyKeyField, withIdempotencyKey } from '../../shared/idempotency';
 import { listBillmore } from '../../shared/list';
 import { idLocator, recordPath, recordUrl, type RecordPath } from '../../shared/locators';
 import { accountingKeys } from '../../shared/simplify';
@@ -345,6 +346,7 @@ export const accountingFields: INodeProperties[] = [
 			contactField('Contact linked to this booking'),
 			documentNumberField(false),
 			dateField('Due Date', 'dueDate', 'Due date of the invoice'),
+			idempotencyKeyField,
 			dateField('Service Date', 'serviceDate', 'Service date. For a period, use the last day.'),
 		],
 	},
@@ -631,6 +633,7 @@ async function createPreSend(
 ): Promise<IHttpRequestOptions> {
 	const paymentStatus = this.getNodeParameter('paymentStatus', 'unpaid') as string;
 	const currencyMode = this.getNodeParameter('currencyMode', '') as string;
+	const additionalFields = asCollection(this.getNodeParameter('additionalFields', {}));
 	const input = createAccountingInput(
 		{
 			type: this.getNodeParameter('bookingType') as string,
@@ -642,7 +645,7 @@ async function createPreSend(
 			currencyMode,
 			...(currencyMode === 'foreign' ? foreignInput(this, false) : {}),
 		},
-		asCollection(this.getNodeParameter('additionalFields', {})),
+		additionalFields,
 	);
 	assertPositions(this, positionsFrom(input.positions), true);
 	if (currencyMode === 'foreign') assertForeign(this, false);
@@ -654,7 +657,7 @@ async function createPreSend(
 		throw new NodeOperationError(this.getNode(), 'Enter the foreign currency amount, code, and source');
 	}
 	requestOptions.body = body;
-	return requestOptions;
+	return withIdempotencyKey(requestOptions, additionalFields.idempotencyKey);
 }
 
 async function updatePreSend(

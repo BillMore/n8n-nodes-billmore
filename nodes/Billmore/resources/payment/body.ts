@@ -1,8 +1,9 @@
 /**
  * Builds the path and JSON body of a payment request (`/documents/{id}/payments`
  * or `/accounting/{id}/payments`). Amounts are entered in the currency and sent
- * as integer cents. An empty operation id gets a new one from `newId`; only an
- * id the user keeps makes a re-run safe.
+ * as integer cents. A write needs nothing but the payment: the API has no
+ * payment version. What makes a re-run safe is the Idempotency Key, a request
+ * header like on the create operations (shared/idempotency.ts), not a body field.
  */
 
 import { calendarDate } from '../../shared/calendar-date';
@@ -12,8 +13,6 @@ export type PaymentAction = 'list' | 'add' | 'settle' | 'reverse' | 'correct';
 export const PAYMENT_METHODS = ['transfer', 'cash', 'card', 'other'];
 
 const RECORD_BASES: Record<string, string> = { invoice: '/documents', accounting: '/accounting' };
-// The server accepts RFC 4122 UUIDs only: version 1 to 8, variant 8, 9, a or b
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export interface PaymentInput {
 	action: PaymentAction;
@@ -24,8 +23,6 @@ export interface PaymentInput {
 	method?: string;
 	date?: unknown;
 	note?: string;
-	expectedVersion?: unknown;
-	operationId?: string;
 }
 
 export interface PaymentRequest {
@@ -42,7 +39,7 @@ export function toMinorUnits(value: unknown): number | undefined {
 	return cents;
 }
 
-export function buildPaymentRequest(input: PaymentInput, newId: () => string): PaymentRequest | { error: string } {
+export function buildPaymentRequest(input: PaymentInput): PaymentRequest | { error: string } {
 	const base = RECORD_BASES[input.recordType];
 	if (!base) return { error: 'Choose Invoice or Accounting Entry' };
 	const recordId = input.recordId.trim();
@@ -58,16 +55,7 @@ export function buildPaymentRequest(input: PaymentInput, newId: () => string): P
 
 	const date = calendarDate(input.date);
 	if (!date) return { error: 'Enter the payment date' };
-	const expectedVersion = typeof input.expectedVersion === 'string' && input.expectedVersion.trim() !== ''
-		? Number(input.expectedVersion)
-		: input.expectedVersion;
-	if (typeof expectedVersion !== 'number' || !Number.isSafeInteger(expectedVersion) || expectedVersion < 0) {
-		return { error: 'Enter the Version from Get Payments as Expected Version' };
-	}
-	const given = (input.operationId ?? '').trim();
-	if (given && !UUID_RE.test(given)) return { error: 'Operation ID must be a UUID' };
-
-	const body: Record<string, unknown> = { date, expectedVersion, operationId: given || newId() };
+	const body: Record<string, unknown> = { date };
 	if (input.action === 'add' || input.action === 'settle') body.action = input.action;
 	if (input.action === 'add' || input.action === 'correct') {
 		const amountMinor = toMinorUnits(input.amount);
