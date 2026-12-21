@@ -43,7 +43,14 @@ function howToFix(statusCode: number | undefined, message: string): string {
 		case 401:
 			return 'Create a new key in BillMore under Extensions, then API, and paste it into this credential.';
 		case 403:
-			if (lower.includes('email') || lower.includes('permission')) {
+			// The API names the missing permission in quotes. Only email:send is granted by support.
+			if (lower.includes("'email:send'")) {
+				return 'Ask support@billmore.de to enable email sending on this API key.';
+			}
+			if (lower.includes('permission')) {
+				return 'This API key lacks the permission named above. Permissions are chosen when a key is created: create a key with it in BillMore under Extensions, then API, and paste it into this credential.';
+			}
+			if (lower.includes('email')) {
 				return 'Ask support@billmore.de to enable email sending on this API key.';
 			}
 			return 'The subscription is expired or this action is not included in the plan. Check the subscription in BillMore.';

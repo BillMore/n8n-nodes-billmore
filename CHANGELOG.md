@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1
+
+- BillMore API keys now have permissions per resource (read and write for documents, contacts, products, and accounting), chosen when a key is created. Keys that existed before keep full access, so nothing changes for a credential that works today.
+- When a key lacks a permission, the error now says to create a key with that permission under Extensions, then API. Before, every permission error advised asking support to enable email sending, which is right only for **Send**.
+
 ## 1.4.0
 
 - Document **Get Many** has three new filters: **Paid From Date** and **Paid To Date** for the day an invoice was paid in full, and **Due Before** for the due date. **Due Before** together with **Paid** set to No lists overdue invoices. Partly paid invoices have no paid date and are not matched by the paid date filters.

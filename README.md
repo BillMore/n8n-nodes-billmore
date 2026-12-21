@@ -22,7 +22,9 @@ Create a key in the BillMore app under **Extensions**, then **API**. One key bel
 
 Saving the credential calls `GET https://api.billmore.com/v1/health`. A successful test means the key was accepted.
 
-**Send** needs the email permission on that key. Without it, BillMore refuses the call. The node tells you to ask support@billmore.de to enable email sending.
+A key has permissions, chosen when it is created: read and write for documents, contacts, products, and accounting. A key with full access works for every operation of this node except **Send**. With a restricted key, an operation outside its permissions fails with status 403, and the error names the missing permission. Payments belong to their invoice or booking, so they need the document or accounting permission.
+
+**Send** needs the email permission on that key, which cannot be chosen when creating a key. Without it, BillMore refuses the call. The node tells you to ask support@billmore.de to enable email sending.
 
 ## Rate limits
 
